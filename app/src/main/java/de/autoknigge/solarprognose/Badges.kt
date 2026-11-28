@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -58,7 +59,7 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
 @Composable
 fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
     val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else if (kind == BadgeKind.WIND) Color(0xFF00569D) else badgeColor(state)
-    val inkArgb = androidx.compose.ui.graphics.toArgb(LocalInk.current)
+    val inkArgb = LocalInk.current.toArgb()
     val f = frac.coerceIn(0f, 1f)
     // Windrad: Rotorblätter drehen sich, je mehr Leistung, desto schneller (bei „Nacht“/keine Daten fast Stillstand)
     val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
