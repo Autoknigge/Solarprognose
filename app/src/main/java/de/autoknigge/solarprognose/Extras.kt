@@ -438,10 +438,12 @@ object Extras {
         var carried = false
         var loadArr: org.json.JSONArray? = null
         var rslArr: org.json.JSONArray? = null
+        val reported = IntArray(n)
         for (k in 0 until types.length()) {
             val ty = types.getJSONObject(k)
             val name = ty.optString("name")
             val d = ty.optJSONArray("data") ?: continue
+            for (i in 0 until minOf(n, d.length())) if (!d.isNull(i)) reported[i]++
             val lower = name.lowercase()
             if (lower == "load") loadArr = d
             if (lower == "renewable share of load") rslArr = d
@@ -479,6 +481,11 @@ object Extras {
                     if (i > last) last = i
                 }
             }
+        }
+        // Unvollständig gemeldete jüngste Punkte (z. B. kurz nach Mitternacht fehlt Wind oder Last) nicht als Messwert nehmen
+        run {
+            val thr = Math.ceil((reported.maxOrNull() ?: 0) * 0.8).toInt()
+            while (last >= 0 && reported[last] < thr) last--
         }
         if (last < 0) return null
         loadArr?.let { la0 -> for (i in 0 until minOf(n, la0.length())) if (!la0.isNull(i)) raw["Last"]!![i] = la0.getDouble(i) }
