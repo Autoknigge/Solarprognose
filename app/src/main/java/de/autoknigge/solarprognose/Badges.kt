@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -54,7 +55,6 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
 fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
     val col = badgeColor(state)
     val f = frac.coerceIn(0f, 1f)
-    val pump = ImageBitmap.imageResource(R.drawable.ic_pump)
     androidx.compose.foundation.layout.Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -98,17 +98,30 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     drawCircle(col, radius = 2.4f * s, center = o(50f, 33f))
                 }
                 BadgeKind.TANK -> {
-                    val dw = (39f * s).toInt()
-                    val dh = (52f * s).toInt()
-                    val off = androidx.compose.ui.unit.IntOffset((30.5f * s).toInt(), (24f * s).toInt())
-                    val sz = androidx.compose.ui.unit.IntSize(dw, dh)
-                    val tint = androidx.compose.ui.graphics.ColorFilter.tint(col)
-                    drawImage(pump, dstOffset = off, dstSize = sz, alpha = 0.35f, colorFilter = tint)
-                    clipRect(0f, (76f - f * 52f) * s, size.width, size.height) { drawImage(pump, dstOffset = off, dstSize = sz, colorFilter = tint) }
+                    val tank = Path().apply {
+                        moveTo(28f * s, 80f * s); lineTo(28f * s, 46f * s)
+                        quadraticBezierTo(50f * s, 12f * s, 72f * s, 46f * s)
+                        lineTo(72f * s, 80f * s); close()
+                    }
+                    drawPath(tank, dim)
+                    val yl = (80f - f * 56f) * s
+                    val wave = Path().apply {
+                        moveTo(20f * s, 90f * s); lineTo(20f * s, yl)
+                        var x = 20f
+                        while (x < 80f) {
+                            quadraticBezierTo((x + 5f) * s, yl - 4f * s, (x + 10f) * s, yl)
+                            quadraticBezierTo((x + 15f) * s, yl + 4f * s, (x + 20f) * s, yl)
+                            x += 20f
+                        }
+                        lineTo(80f * s, 90f * s); close()
+                    }
+                    clipPath(tank) { drawPath(wave, col) }
+                    drawPath(tank, col, style = Stroke(3f * s))
+                    drawRect(col, o(24f, 80f), Size(52f * s, 4f * s))
                 }
             }
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
-            val yLine = (when (kind) { BadgeKind.SUN -> 77f - f * 54f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 76f - f * 52f }) * s
+            val yLine = (when (kind) { BadgeKind.SUN -> 77f - f * 54f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 80f - f * 56f }) * s
             val ts = (if (label.length >= 4) 21f else 26f) * s
             drawIntoCanvas { cv ->
                 val nc = cv.nativeCanvas
