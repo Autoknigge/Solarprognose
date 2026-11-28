@@ -726,6 +726,8 @@ object Extras {
         val wind = java.util.TreeMap<Long, Double>()
         val windParts = listOf("wind_onshore", "wind_offshore").map { forecastMapDays(it, days) }
         if (windParts.all { it.isNotEmpty() }) for (p in windParts) for ((k, v) in p) wind[k] = (wind[k] ?: 0.0) + v
+        // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
+        if (wind.isEmpty()) return s
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import
         fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
             val e = m.floorEntry(ts) ?: return null
@@ -788,6 +790,8 @@ object Extras {
         // Letzter Messwert von heute, oder (kurz nach Mitternacht, wenn die Daten hinterherhinken) von gestern: dann beide Tage der Prognose nutzen
         val lastDay = Instant.ofEpochSecond(s.t.last()).atZone(berlin).toLocalDate()
         if (lastDay != today && lastDay != today.minusDays(1)) return@withContext s
+        // In der ersten Stunde nach Mitternacht sind die Meldungen noch lückenhaft: dann keine Fortschreibung, nur der letzte vollständige Punkt
+        if (lastDay != today && java.time.ZonedDateTime.now(berlin).hour == 0) return@withContext s
         val days = if (lastDay == today) listOf(today) else listOf(today.minusDays(1), today)
         val e = try { extendToNow(s, days) } catch (ex: Exception) { s }
         if (e !== s) synchronized(mixCache) { mixCache[0] = System.currentTimeMillis() to e }
