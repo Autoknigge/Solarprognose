@@ -482,10 +482,12 @@ object Extras {
                 }
             }
         }
-        // Unvollständig gemeldete jüngste Punkte (z. B. kurz nach Mitternacht fehlt Wind oder Last) nicht als Messwert nehmen
+        // Kurz nach Mitternacht unvollständig gemeldete Punkte (Wind oder Last fehlt) nicht als Messwert nehmen
         run {
             val thr = Math.ceil((reported.maxOrNull() ?: 0) * 0.8).toInt()
-            while (last >= 0 && reported[last] < thr) last--
+            // nur in der ersten Stunde nach Mitternacht (Berlin), sonst unverändert
+            fun early(i: Int) = Instant.ofEpochSecond(t.getLong(i)).atZone(berlin).hour == 0
+            while (last >= 0 && reported[last] < thr && early(last)) last--
         }
         if (last < 0) return null
         loadArr?.let { la0 -> for (i in 0 until minOf(n, la0.length())) if (!la0.isNull(i)) raw["Last"]!![i] = la0.getDouble(i) }
