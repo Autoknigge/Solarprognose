@@ -1153,7 +1153,12 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             }
         }
         row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar
-            ?: ("Es wird in den nächsten 3 Tagen kein nennenswerter Solarüberschuss erwartet" to ""))
+            ?: ("Es wird in den nächsten 3 Tagen kein nennenswerter Solarüberschuss erwartet" to run {
+                val r = plan.grid?.second ?: ""
+                if (!plan.gridGood) "" else if (r.contains("Wind- und Solarstrom")) "Lade trotzdem aus dem Netz, weil ein Überangebot an Wind- und Solarstrom besteht."
+                else if (r.contains("Windstrom")) "Lade trotzdem aus dem Netz, weil ein Überangebot an Windstrom besteht."
+                else "Lade trotzdem aus dem Netz: Wochenende, die Industrie braucht weniger Strom."
+            }))
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
