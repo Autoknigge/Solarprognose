@@ -130,7 +130,7 @@ object Extras {
         if (cheap != null && cheapVal < (if (wkTomorrow) 15.0 else 10.0)) {
             val why = if (wkTomorrow) "Wochenende: Industrie braucht deutlich weniger Strom, das Netz wird kaum belastet"
                 else if (cheapVal <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet"
-                else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
+                else "viel Wind- und Solarstrom im Netz, das Netz wird kaum belastet"
             return Triple(cheap, "Uhr", why)
         }
         // schlechter Tag und knapper Strom: Ausweichen auf übermorgen, wenn dort die Anlage genug liefert
