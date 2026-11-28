@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextStyle
@@ -53,7 +54,7 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
  */
 @Composable
 fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
-    val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFF1B04C))[state] else badgeColor(state)
+    val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else badgeColor(state)
     val inkArgb = androidx.compose.ui.graphics.toArgb(LocalInk.current)
     val f = frac.coerceIn(0f, 1f)
     androidx.compose.foundation.layout.Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -89,18 +90,28 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                         }
                         drawPath(path, c)
                     }
-                    fun sun(c: Color) {
+                    fun disc(c: Color, r: Float, shadow: Boolean) {
+                        if (shadow) { drawCircle(c, radius = r * s, center = o(50f, 50f)); return }
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(androidx.compose.ui.graphics.lerp(c, Color.White, 0.45f), c, androidx.compose.ui.graphics.lerp(c, Color.Black, 0.28f)),
+                                center = o(41f, 38f), radius = r * 1.9f * s
+                            ),
+                            radius = r * s, center = o(50f, 50f)
+                        )
+                    }
+                    fun sunShape(c: Color, shadow: Boolean) {
                         when (shape) {
                             0 -> { // kleine Sonne, acht dünne Strahlen
-                                drawCircle(c, radius = 20f * s, center = o(50f, 50f))
+                                disc(c, 20f, shadow)
                                 for (k in 0 until 8) ray(c, k * 45.0, 25f, 41f, 6f, 1f)
                             }
                             1 -> { // zehn kurze, breite Strahlen
-                                drawCircle(c, radius = 26f * s, center = o(50f, 50f))
+                                disc(c, 26f, shadow)
                                 for (k in 0 until 10) ray(c, -90.0 + k * 36.0, 31f, 46f, 10f, 7f)
                             }
                             2 -> { // sechzehn Strahlen mit runden Enden, lang und kurz im Wechsel
-                                drawCircle(c, radius = 25f * s, center = o(50f, 50f))
+                                disc(c, 25f, shadow)
                                 for (k in 0 until 16) {
                                     val a = Math.toRadians(-90.0 + k * 22.5)
                                     val len = if (k % 2 == 0) 46f else 40f
@@ -108,7 +119,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                                 }
                             }
                             3 -> { // sechzehn spitze Strahlen, lang und kurz im Wechsel
-                                drawCircle(c, radius = 26f * s, center = o(50f, 50f))
+                                disc(c, 26f, shadow)
                                 for (k in 0 until 16) ray(c, -90.0 + k * 22.5, 31f, if (k % 2 == 0) 48f else 41f, 7f, 1.5f)
                             }
                             4 -> { // glänzende Sonne: breite, weich auslaufende Strahlen und Glanzlicht
@@ -116,15 +127,20 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                                     val dg = -90.0 + k * 12.0
                                     ray(c, dg, 28f, 47f, 9f, 3.5f)
                                 }
-                                drawCircle(c, radius = 29f * s, center = o(50f, 50f))
-                                drawCircle(Color.Black.copy(alpha = 0.18f), radius = 29f * s, center = o(50f, 50f), style = Stroke(1.6f * s))
-                                drawOval(Color.White.copy(alpha = 0.25f), topLeft = o(34f, 27f), size = Size(32f * s, 20f * s))
+                                disc(c, 29f, shadow)
+                                if (!shadow) drawCircle(Color.Black.copy(alpha = 0.18f), radius = 29f * s, center = o(50f, 50f), style = Stroke(1.6f * s))
+                                if (!shadow) drawOval(Color.White.copy(alpha = 0.25f), topLeft = o(34f, 27f), size = Size(32f * s, 20f * s))
                             }
                             else -> { // Vollsonne: 36 schmale Strahlen
-                                drawCircle(c, radius = 23f * s, center = o(50f, 50f))
+                                disc(c, 23f, shadow)
                                 for (k in 0 until 36) ray(c, -90.0 + k * 10.0, 25f, 48f, 5.5f, 1.5f)
                             }
                         }
+                    }
+                    fun sun(c: Color) {
+                        // kleiner Schlagschatten und Farbverlauf auf der Scheibe für einen leichten 3D-Effekt
+                        translate(1.6f * s, 2.4f * s) { sunShape(Color.Black.copy(alpha = 0.30f), true) }
+                        sunShape(c, false)
                     }
                     sun(col) // immer volle Farbe, keine Füllstandsanzeige
                 }
