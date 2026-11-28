@@ -761,7 +761,7 @@ object Extras {
 
     suspend fun loadCapacity(): Capacity = withContext(Dispatchers.IO) {
         capCache?.let { if (System.currentTimeMillis() - it.first < 12L * 3600 * 1000) return@withContext it.second }
-        val fallback = Capacity(80.0, 120.0, true)
+        val fallback = Capacity(84.0, 134.0, true)
         try {
             val txt = ecGet("https://api.energy-charts.info/installed_power?country=de&time_step=monthly&installation_decommission=false")
             val arr = JSONObject(txt).getJSONArray("production_types")
