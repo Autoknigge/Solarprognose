@@ -126,8 +126,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                             }
                         }
                     }
-                    sun(dim)
-                    clipRect(0f, (95f - f * 90f) * s, size.width, size.height) { sun(col) }
+                    sun(col) // immer volle Farbe, keine Füllstandsanzeige
                 }
                 BadgeKind.WIND -> {
                     val mast = Path().apply {
@@ -189,8 +188,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     val lin = { v: Float -> if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat() }
                     val lum = 0.2126f * lin(col.red) + 0.7152f * lin(col.green) + 0.0722f * lin(col.blue)
                     val onFill = if (lum < 0.30f) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-                    pass(0f, yLine, inkArgb, 0)
-                    pass(yLine, size.height, onFill, 0)
+                    pass(0f, size.height, onFill, 0)
                 } else if (kind != BadgeKind.WIND) {
                     pass(0f, yLine, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
                     pass(yLine, size.height, 0xFF101010.toInt(), 0xFFFFFFFF.toInt())
