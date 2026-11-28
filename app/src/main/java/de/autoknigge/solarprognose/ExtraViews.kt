@@ -1095,7 +1095,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 }
             }
             if (hasWind) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
-                val wpt = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF0B5E2E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
+                val wpt = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF03321A.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 val h0 = hdrH.toPx() + rainH.toPx() + labH.toPx() + gap.toPx()
                 val hh = heatH.toPx()
@@ -1110,7 +1110,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 nc.restore()
             }
             if (tvAll.size > 3) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
-                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF8A0A20.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
+                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF3D0008.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 val r0 = hdrH.toPx()
                 val rh = rainH.toPx()
