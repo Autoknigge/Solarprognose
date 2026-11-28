@@ -83,6 +83,15 @@ object Extras {
         else -> WeatherKind.Cloud
     }
 
+    /** Windstärke nach Beaufort aus km/h. */
+    fun bft(kmh: Double): Int = when {
+        kmh < 1.0 -> 0; kmh < 6.0 -> 1; kmh < 12.0 -> 2; kmh < 20.0 -> 3; kmh < 29.0 -> 4; kmh < 39.0 -> 5
+        kmh < 50.0 -> 6; kmh < 62.0 -> 7; kmh < 75.0 -> 8; kmh < 89.0 -> 9; kmh < 103.0 -> 10; kmh < 118.0 -> 11; else -> 12
+    }
+
+    /** Himmelsrichtung, aus der der Wind weht. */
+    fun windDirText(deg: Double): String = listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")[(((deg % 360.0 + 360.0) % 360.0 + 22.5) / 45.0).toInt() % 8]
+
     fun codeText(h: Hour): String = when (h.code) {
         0 -> "klar"
         1 -> "überwiegend klar"

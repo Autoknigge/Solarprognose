@@ -29,7 +29,9 @@ object Calc {
             code = if (h.has("weather_code")) arr("weather_code") else emptyList(),
             gust = if (h.has("wind_gusts_10m")) arr("wind_gusts_10m") else emptyList(),
             uv = if (h.has("uv_index")) arr("uv_index") else emptyList(),
-            sunSec = if (h.has("sunshine_duration")) arr("sunshine_duration") else emptyList()
+            sunSec = if (h.has("sunshine_duration")) arr("sunshine_duration") else emptyList(),
+            wind = if (h.has("wind_speed_10m")) arr("wind_speed_10m") else emptyList(),
+            windDir = if (h.has("wind_direction_10m")) arr("wind_direction_10m") else emptyList()
         )
     }
 
@@ -62,7 +64,9 @@ object Calc {
             val gust = raw.gust.getOrNull(i)?.let { if (it.isNaN()) 0.0 else it } ?: 0.0
             val uv = raw.uv.getOrNull(i)?.let { if (it.isNaN()) 0.0 else it } ?: 0.0
             val sun = raw.sunSec.getOrNull(i)?.let { if (it.isNaN()) -1.0 else it / 3600.0 } ?: -1.0
-            hours.add(Hour(t, t.substring(0, 10), t.substring(11, 13).toInt(), g, temp, cloud, pw, rain, snow, code, gust, uv, sun))
+            val wnd = raw.wind.getOrNull(i)?.let { if (it.isNaN()) -1.0 else it } ?: -1.0
+            val wdir = raw.windDir.getOrNull(i)?.let { if (it.isNaN()) 0.0 else it } ?: 0.0
+            hours.add(Hour(t, t.substring(0, 10), t.substring(11, 13).toInt(), g, temp, cloud, pw, rain, snow, code, gust, uv, sun, wnd, wdir))
         }
         return assemble(raw.timezone, hours)
     }

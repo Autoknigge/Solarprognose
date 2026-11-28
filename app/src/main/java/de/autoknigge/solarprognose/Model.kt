@@ -86,7 +86,9 @@ data class Raw(
     val code: List<Double> = emptyList(),
     val gust: List<Double> = emptyList(),
     val uv: List<Double> = emptyList(),
-    val sunSec: List<Double> = emptyList()
+    val sunSec: List<Double> = emptyList(),
+    val wind: List<Double> = emptyList(),
+    val windDir: List<Double> = emptyList()
 )
 
 /** Eine Stunde. Der Wert gilt für die Stunde, die zur angegebenen Uhrzeit endet. */
@@ -103,7 +105,9 @@ data class Hour(
     val code: Int = 0,
     val gust: Double = 0.0,
     val uv: Double = 0.0,
-    val sunH: Double = 0.0
+    val sunH: Double = 0.0,
+    val wind: Double = -1.0,
+    val windDir: Double = 0.0
 )
 
 data class Day(

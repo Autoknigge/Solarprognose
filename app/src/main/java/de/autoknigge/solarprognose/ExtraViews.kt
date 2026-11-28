@@ -217,15 +217,16 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
 }
 
 @Composable
-fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?) {
+fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?, bestCharge: String? = null) {
     SectionCard(title = "") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CompactStat("Prognose morgen", Calc.fmt1(total), "kWh")
             if (firstKwh != null) CompactStat("Erste kWh um", firstKwh, "Uhr", TodayOrange)
             if (sunTotal != null) CompactStat("Sonne", Calc.fmt1(sunTotal), "h", GoldSoft)
+            if (bestCharge != null) CompactStat("E-Auto laden", bestCharge, "Uhr", GoldSoft)
         }
         Text(
-            "Ab 2 Stunden nach Sonnenuntergang zeigt die App die Prognose für morgen. „Erste kWh“: wann deine Anlage (inkl. Verschattung) die erste Kilowattstunde erzeugt haben wird.",
+            "2 Stunden nach Sonnenuntergang: Prognose für morgen.",
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp
         )
     }

@@ -81,14 +81,20 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             val s = size.minDimension / 100f
             fun o(x: Float, y: Float) = Offset(x * s, y * s)
             if (kind == BadgeKind.TANK) {
-            // Rand, weißer Innenring, dunkle Scheibe
-            drawCircle(col, radius = 49f * s, center = o(50f, 50f))
-            drawCircle(Color.White.copy(alpha = 0.6f), radius = 48.5f * s, center = o(50f, 50f), style = Stroke(1.4f * s))
-            drawCircle(Color.White, radius = 38f * s, center = o(50f, 50f))
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF454545), Color(0xFF050505)), center = o(40f, 34f), radius = 70f * s),
-                radius = 36f * s, center = o(50f, 50f)
-            )
+                // Außenring Gold, schmaler farbiger Rand mit Verlauf (3D), Innenring Gold, dunkle Scheibe
+                val gold = Color(0xFFE8B923)
+                val goldHi = Color(0xFFFFE08A)
+                val goldLo = Color(0xFFB8860B)
+                drawCircle(Brush.linearGradient(listOf(goldHi, gold, goldLo), start = o(20f, 10f), end = o(80f, 92f)), radius = 49.5f * s, center = o(50f, 50f))
+                drawCircle(
+                    Brush.radialGradient(listOf(androidx.compose.ui.graphics.lerp(col, Color.White, 0.40f), col, androidx.compose.ui.graphics.lerp(col, Color.Black, 0.35f)), center = o(36f, 26f), radius = 85f * s),
+                    radius = 47.5f * s, center = o(50f, 50f)
+                )
+                drawCircle(Brush.linearGradient(listOf(goldLo, gold, goldHi), start = o(20f, 10f), end = o(80f, 92f)), radius = 41.5f * s, center = o(50f, 50f))
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0xFF454545), Color(0xFF050505)), center = o(40f, 34f), radius = 70f * s),
+                    radius = 39.5f * s, center = o(50f, 50f)
+                )
             }
             val dim = col.copy(alpha = 0.35f)
             when (kind) {
@@ -176,23 +182,29 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     drawCircle(col, radius = 2.4f * s, center = o(50f, 33f))
                 }
                 BadgeKind.TANK -> {
-                    val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(o(14f, 14f), Size(72f * s, 72f * s))) }
-                    val yl = (86f - f * 72f) * s
-                    val wave = Path().apply {
-                        moveTo(10f * s, 95f * s); lineTo(10f * s, yl)
-                        var x = 10f
-                        while (x < 90f) {
-                            quadraticBezierTo((x + 5f) * s, yl - 3f * s, (x + 10f) * s, yl)
-                            quadraticBezierTo((x + 15f) * s, yl + 3f * s, (x + 20f) * s, yl)
+                    val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(o(10.5f, 10.5f), Size(79f * s, 79f * s))) }
+                    val yl = (89f - f * 78f) * s
+                    fun wavePath(closed: Boolean) = Path().apply {
+                        if (closed) { moveTo(8f * s, 95f * s); lineTo(8f * s, yl) } else moveTo(8f * s, yl)
+                        var x = 8f
+                        while (x < 92f) {
+                            quadraticBezierTo((x + 5f) * s, yl - 3.2f * s, (x + 10f) * s, yl)
+                            quadraticBezierTo((x + 15f) * s, yl + 3.2f * s, (x + 20f) * s, yl)
                             x += 20f
                         }
-                        lineTo(90f * s, 95f * s); close()
+                        if (closed) { lineTo(92f * s, 95f * s); close() }
                     }
-                    clipPath(disc) { drawPath(wave, col) }
+                    clipPath(disc) {
+                        // Füllung mit leichtem Verlauf, darüber dünne goldene Wellenlinie als Trennlinie
+                        drawPath(wavePath(true), Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f), col, androidx.compose.ui.graphics.lerp(col, Color.Black, 0.25f)), startY = yl, endY = 90f * s))
+                        drawPath(wavePath(false), Color(0xFFFFD35A), style = Stroke(1.7f * s, cap = StrokeCap.Round))
+                    }
+                    // Glanzlicht oben links für den 3D-Eindruck
+                    drawOval(Color.White.copy(alpha = 0.16f), topLeft = o(22f, 15f), size = Size(40f * s, 17f * s))
                 }
             }
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
-            val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 86f - f * 72f }) * s
+            val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 89f - f * 78f }) * s
             val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 21f else 26f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
             val ty = (if (kind == BadgeKind.WIND) 68f else 50f) * s
             drawIntoCanvas { cv ->
