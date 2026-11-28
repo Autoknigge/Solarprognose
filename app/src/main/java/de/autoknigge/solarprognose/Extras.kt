@@ -206,6 +206,16 @@ object Extras {
         kmh < 50.0 -> 6; kmh < 62.0 -> 7; kmh < 75.0 -> 8; kmh < 89.0 -> 9; kmh < 103.0 -> 10; kmh < 118.0 -> 11; else -> 12
     }
 
+    /** Windtendenz -2..2 (stark fallend bis stark steigend): Bft jetzt gegen Mittel der Stunden +5 bis +7, nur der Bereich 2 bis 7 Bft zählt (Anlagen laufen ab 2-3 an, ab ca. 7 auf Volllast). */
+    fun windTrend(hours: List<Hour>, idx: Int): Int? {
+        val cur = hours.getOrNull(idx)?.wind?.takeIf { it >= 0.0 } ?: return null
+        val fut = (idx + 5..idx + 7).mapNotNull { hours.getOrNull(it)?.wind?.takeIf { w -> w >= 0.0 }?.let { w -> bft(w).toDouble() } }
+        if (fut.isEmpty()) return null
+        fun eff(b: Double) = b.coerceIn(2.0, 7.0)
+        val d = eff(fut.average()) - eff(bft(cur).toDouble())
+        return when { d >= 1.5 -> 2; d >= 0.5 -> 1; d <= -1.5 -> -2; d <= -0.5 -> -1; else -> 0 }
+    }
+
     /** Himmelsrichtung, aus der der Wind weht. */
     fun windDirText(deg: Double): String = listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")[(((deg % 360.0 + 360.0) % 360.0 + 22.5) / 45.0).toInt() % 8]
 

@@ -428,7 +428,7 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
 
 /** Strommix Deutschland (Energy-Charts): Tag/Woche/Jahr, Schieber für einzelne Zeitpunkte, Import und Export. */
 @Composable
-fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStorage?, onRange: (Int) -> Unit) {
+fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStorage?, windTrend: Int? = null, onRange: (Int) -> Unit) {
     var showGas by remember { mutableStateOf(false) }
     var showCap by remember { mutableStateOf(false) }
     var cap by remember { mutableStateOf<Extras.Capacity?>(null) }
@@ -515,6 +515,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         val util = if (night) 0.0 else (prodGw / refGw * 100.0).coerceIn(0.0, 100.0)
                         val st = if (night) -1 else if (name == "Solar") badgeStep(util, listOf(12.0, 25.0, 50.0, 75.0, 90.0)) else badgeStep(util, listOf(7.0, 15.0, 27.0, 40.0, 55.0))
                         GaugeBadge(if (name == "Solar") BadgeKind.SUN else BadgeKind.WIND, (util / 100.0).toFloat(), st, if (night) "0" else Calc.fmt0(util) + "%", "vom Möglichen") { showCap = !showCap }
+                        if (name == "Wind" && windTrend != null) TrendArrow(windTrend)
                     }
                     if (name == "Erdgas" && gas != null) {
                         Spacer(Modifier.width(8.dp))
@@ -1199,5 +1200,27 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             }))
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+
+/** Tendenzpfeil: 2 hoch, 1 schräg hoch, 0 waagrecht, -1 schräg runter, -2 runter. */
+@Composable
+fun TrendArrow(trend: Int) {
+    val col = Color(0xFF00569D)
+    Canvas(Modifier.padding(start = 3.dp).size(22.dp)) {
+        val c = center
+        val len = size.width * 0.40f
+        val ang = Math.toRadians(-trend * 45.0)
+        val dx = Math.cos(ang).toFloat(); val dy = Math.sin(ang).toFloat()
+        val tail = Offset(c.x - dx * len, c.y - dy * len)
+        val tip = Offset(c.x + dx * len, c.y + dy * len)
+        val sw = 2.6.dp.toPx()
+        drawLine(col, tail, tip, strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val hl = len * 0.75f
+        for (side in listOf(-1.0, 1.0)) {
+            val a = ang + Math.PI + side * 0.6
+            drawLine(col, tip, Offset(tip.x + Math.cos(a).toFloat() * hl, tip.y + Math.sin(a).toFloat() * hl), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }
