@@ -521,12 +521,9 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 }
 
                 val nowKw = nowC?.let { forecast.hours.getOrNull(Math.floor(it).toInt() + 1)?.power?.div(1000.0)?.times(if (satIcon != null) modelFk * corr else fk) }
-                if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, bestCharge = run {
-                    // Beste Zeit zum Laden des E-Autos: die zwei aufeinanderfolgenden Stunden mit der höchsten Erzeugung morgen
+                if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, chargeAdvice = run {
                     val hs = forecast.hours.subList(d1.start, minOf(d1.end, forecast.hours.size))
-                    var bi = -1; var bv = 0.0
-                    for (i in 0 until hs.size - 1) { val v = hs[i].power + hs[i + 1].power; if (v > bv) { bv = v; bi = i } }
-                    if (bi < 0) null else (hs[bi].hour - 1).toString() + "–" + (hs[bi + 1].hour).toString()
+                    Extras.chargeAdvice(adjDay(d1).kwh, hs, vm.prices, java.time.Instant.now().epochSecond)
                 }, firstKwh = run {
                     var cum = 0.0
                     var res: String? = null
