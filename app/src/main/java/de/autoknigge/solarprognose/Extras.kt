@@ -139,6 +139,7 @@ object Extras {
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
         var best: String? = null
+        var bestRen: Double? = null
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
@@ -179,19 +180,24 @@ object Extras {
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val src = if (windOnly) "Windstrom" else "Wind- und Solarstrom"
-                if (surplus || wk) {
-                    val grid = if (superSurplus) "Starkes Überangebot an $src" else if (surplus) "Hohes Angebot an $src" else null
-                    val why = (if (grid != null && wk) "$grid und Wochenende (Industrie braucht weniger Strom)"
-                        else grid ?: "Wochenende: Industrie braucht weniger Strom") + ", das Netz wird durch deinen Ladevorgang entlastet"
+                if (surplus) {
+                    // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
+                    val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
+                    val why = (if (wk) "$grid und Wochenende (Industrie braucht weniger Strom)" else grid) + ", das Netz wird durch deinen Ladevorgang entlastet"
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true)
                 }
+                if (wk) {
+                    return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nicht sonderlich belastet", null, false)
+                }
+                bestRen = blockRen
                 best = win
             }
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to "Bestes Angebot der nächsten Tage, aber nur mäßig: das Netz wird dabei nicht entlastet" }, tip)
+        val low = bestRen == null || bestRen < 45.0
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird dabei nicht entlastet" else "Mäßiges Angebot an Wind- und Solarstrom: das Netz wird dabei nicht sonderlich belastet") }, if (low) tip else null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
