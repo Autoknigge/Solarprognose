@@ -1139,7 +1139,15 @@ fun ChargeCard(plan: Extras.ChargePlan) {
         fun row(icon: String, title: String, c: androidx.compose.ui.graphics.Color, res: Pair<String, String>?) {
             if (res == null) return
             Column(Modifier.padding(top = 8.dp)) {
-                Text(icon + " " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Symbol: Sonne in Gelb mit dunklem Schatten (auf Orange sonst schlecht zu sehen), Blitz in Blau
+                    Text(
+                        icon + "\uFE0E", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        color = if (icon == "☀") androidx.compose.ui.graphics.Color(0xFFFFE600) else c,
+                        style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color(0xFF5A3A00), androidx.compose.ui.geometry.Offset(1f, 1f), 3f))
+                    )
+                    Text(" " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
+                }
                 Text(res.first, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c)
                 Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
             }
