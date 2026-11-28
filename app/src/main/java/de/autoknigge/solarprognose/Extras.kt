@@ -93,7 +93,10 @@ object Extras {
      *    die nie angezeigt werden). Samstag und Sonntag werden bevorzugt, weil die Industrie dann viel weniger Strom braucht.
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): Triple<String, String, String>? {
+    /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?)
+
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
         val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
@@ -112,6 +115,7 @@ object Extras {
         fun epochAt(d: LocalDate, hour: Int): Long = d.atStartOfDay(berlin).plusHours(hour.toLong()).toEpochSecond()
 
         // 1) eigene Anlage
+        var solarRes: Pair<String, String>? = null
         for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < horizonEnd }.sortedBy { it.date }) {
             if (d.kwh < 30.0 || d.hours.isEmpty()) continue
             val mx = d.hours.maxOf { it.power }
@@ -124,7 +128,8 @@ object Extras {
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
-            return Triple(startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1), "Uhr", "Sonne: Anlage liefert " + label(d.date) + " über 30 kWh")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Anlage liefert " + label(d.date) + " über 30 kWh")
+            break
         }
 
         // 2) Angebot im Netz: Anteil von Wind und Sonne (Wind allein kann schon ein großes Überangebot erzeugen)
@@ -133,7 +138,7 @@ object Extras {
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
-        var best: Triple<String, String, String>? = null
+        var best: String? = null
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
@@ -178,14 +183,14 @@ object Extras {
                     val grid = if (superSurplus) "Überangebot an $src" else if (surplus) "viel $src im Netz" else null
                     val why = (if (grid != null && wk) "$grid und Wochenende (Industrie braucht weniger Strom)"
                         else grid ?: "Wochenende: Industrie braucht weniger Strom") + ": das Netz wird weniger stark belastet"
-                    return Triple(win, "Uhr", why)
+                    return ChargePlan(solarRes, (win + " Uhr") to why, null)
                 }
-                best = Triple(win, "Uhr", "")
+                best = win
             }
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
-        return if (best != null) Triple(best.first, "Uhr", tip) else Triple("–", "", tip)
+        return ChargePlan(solarRes, null, if (solarRes == null) tip else null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */

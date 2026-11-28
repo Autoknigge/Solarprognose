@@ -1119,22 +1119,33 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
 }
 
 
-/** Eigene Kachel: wann das E-Auto am besten geladen wird (Zeitraum, Einheit, Begründung). */
+/** Eigene Kachel: optimales Ladefenster für E-Mobilität, getrennt nach Wallbox mit eigener Anlage (grün) und Netzstrom (blau). */
 @Composable
-fun ChargeCard(advice: Triple<String, String, String>) {
+fun ChargeCard(plan: Extras.ChargePlan) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     val ink = androidx.compose.ui.graphics.Color(0xFF1A1100)
+    val green = androidx.compose.ui.graphics.Color(0xFF0B5E2E)
+    val blue = androidx.compose.ui.graphics.Color(0xFF002F6C)
+    val gold = androidx.compose.ui.graphics.Color(0xFFE8B923)
     Column(
         Modifier.fillMaxWidth()
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFAD00), androidx.compose.ui.graphics.Color(0xFFFF9913))))
+            .border(1.dp, gold, shape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text("E-Auto laden", fontSize = 13.sp, color = ink.copy(alpha = 0.75f), fontWeight = FontWeight.Medium)
-        if (advice.first != "–") Row(verticalAlignment = Alignment.Bottom) {
-            Text(advice.first, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = ink)
-            Text(" " + advice.second, fontSize = 15.sp, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+        Text("Optimales Ladefenster E-Mobilität", fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold)
+        @Composable
+        fun row(icon: String, title: String, c: androidx.compose.ui.graphics.Color, res: Pair<String, String>?) {
+            if (res == null) return
+            Column(Modifier.padding(top = 8.dp)) {
+                Text(icon + " " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
+                Text(res.first, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c)
+                Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
+            }
         }
-        Text(advice.third, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+        row("☀", "Wallbox zu Hause (eigene Solaranlage)", green, plan.solar)
+        row("⚡", "Netzstrom", blue, plan.grid)
+        if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
