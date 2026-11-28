@@ -164,7 +164,7 @@ object Extras {
                 val blockRen = (0 until n).mapNotNull { renMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val blockPrice = (0 until n).mapNotNull { priceMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val wk = isWeekend(z0.toLocalDate())
-                val surplus = (blockRen != null && blockRen >= 70.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
+                val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val src = if (windOnly) "Windstrom" else "Wind- und Solarstrom"
@@ -178,7 +178,7 @@ object Extras {
             }
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
-        val tip = "Kaum Wind und Sonne in den nächsten Tagen (Dunkelflaute): nur so viel laden wie nötig und bei besserem Angebot nachladen"
+        val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         return if (best != null) Triple(best.first, "Uhr", tip) else Triple("–", "", tip)
     }
 
