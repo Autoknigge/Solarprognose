@@ -85,7 +85,7 @@ object Extras {
 
     /**
      * Empfehlung zum E-Auto-Laden: Gibt die PV-Anlage morgen mindestens 30 kWh her, lädt man zur Mittagszeit (Zeitraum mit starker Erzeugung);
-     * sonst in den günstigsten vier aufeinanderfolgenden Stunden der nächsten 24 Stunden (niedriger Preis = viel Wind/Sonne im Netz).
+     * sonst in den vier aufeinanderfolgenden Stunden der nächsten 24 Stunden mit den niedrigsten Börsenpreisen (nur als Hinweis auf ein Überangebot an Wind/Sonne, nicht als Tarifpreis).
      * Ohne Preise bleibt die stärkste Zwei-Stunden-Phase der Anlage. Ergebnis: Zeitraum "11–15" und kurze Begründung.
      */
     fun chargeAdvice(pvKwh: Double, hs: List<Hour>, prices: List<PriceHour>?, nowSec: Long): Pair<String, String>? {
@@ -115,7 +115,7 @@ object Extras {
                 val z = berlin
                 val h0 = java.time.Instant.ofEpochSecond(pr[bi].start).atZone(z).hour
                 val h1 = java.time.Instant.ofEpochSecond(pr[bi + n - 1].start).atZone(z).hour + 1
-                val why = if (bv <= 0.5) "Überangebot im Netz, Strom fast kostenlos" else "günstigster Strom, Ø " + String.format(java.util.Locale.GERMANY, "%.1f", bv) + " ct/kWh"
+                val why = if (bv <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet" else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
                 return fmt(h0, h1 % 24) to why
             }
         }
