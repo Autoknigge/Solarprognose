@@ -86,6 +86,7 @@ object Extras {
     /**
      * Empfehlung zum E-Auto-Laden (Zeitraum, Einheit, Begründung):
      * 1. Gibt die eigene Anlage morgen mindestens 30 kWh her: zur Mittagszeit laden.
+     * Samstag/Sonntag werden bevorzugt (Industrie braucht deutlich weniger Strom, Gesamtlast rund 20 GW niedriger).
      * 2. Sonst, wenn die Börsenpreise ein Überangebot an Wind/Sonne zeigen (günstigste vier Stunden unter 10 ct): dann laden. Die Preise sind nur ein Hinweis auf das Angebot im Netz, kein Tarifpreis.
      * 3. Sonst (schlechter Tag, Strom knapp): ist übermorgen mehr Sonne zu erwarten, empfiehlt die App, auf übermorgen auszuweichen.
      * 4. Sonst die günstigste Zeit bzw. die stärkste Phase der Anlage, mit Hinweis, nur bei Bedarf zu laden.
@@ -102,6 +103,9 @@ object Extras {
             while (b < h.size - 1 && h[b + 1].power >= 0.6 * mx) b++
             return fmt(h[a].hour - 1, h[b].hour)
         }
+        fun weekend(h: List<Hour>?): Boolean = h?.firstOrNull()?.let { try { java.time.LocalDate.parse(it.date).dayOfWeek.value >= 6 } catch (e: Exception) { false } } ?: false
+        val wkTomorrow = weekend(hs)
+        val wkNext = weekend(nextHs)
         if (pvKwh >= 30.0) sunWindow(hs)?.let { return Triple(it, "Uhr", "Sonne: Anlage liefert morgen über 30 kWh") }
         // günstigste vier Stunden nach Börsenpreis
         var cheap: String? = null
@@ -123,13 +127,21 @@ object Extras {
                 cheap = fmt(h0, h1 % 24)
             }
         }
-        if (cheap != null && cheapVal < 10.0) {
-            val why = if (cheapVal <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet" else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
+        if (cheap != null && cheapVal < (if (wkTomorrow) 15.0 else 10.0)) {
+            val why = if (wkTomorrow) "Wochenende: Industrie braucht deutlich weniger Strom, das Netz wird kaum belastet"
+                else if (cheapVal <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet"
+                else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
             return Triple(cheap, "Uhr", why)
         }
         // schlechter Tag und knapper Strom: Ausweichen auf übermorgen, wenn dort die Anlage genug liefert
-        if (nextKwh != null && nextHs != null && nextKwh >= 30.0 && nextKwh > pvKwh * 1.3) {
-            sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Morgen wenig Sonne, Strom knapp. Besser übermorgen laden: Anlage liefert dann etwa " + String.format(java.util.Locale.GERMANY, "%.0f", nextKwh) + " kWh") }
+        if (nextKwh != null && nextHs != null) {
+            val kw = String.format(java.util.Locale.GERMANY, "%.0f", nextKwh)
+            if (wkNext && !wkTomorrow && nextKwh >= pvKwh) {
+                sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Übermorgen ist Wochenende: Industrie braucht weniger Strom, das Netz ist entlastet. Anlage liefert dann etwa " + kw + " kWh") }
+            }
+            if (nextKwh >= 30.0 && nextKwh > pvKwh * 1.3) {
+                sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Morgen wenig Sonne, Strom knapp. Besser übermorgen laden: Anlage liefert dann etwa " + kw + " kWh") }
+            }
         }
         if (cheap != null) return Triple(cheap, "Uhr", "Morgen wenig Sonne, Strom knapp: nur laden, wenn nötig (oder auf einen besseren Tag warten)")
         sunWindow(hs)?.let { return Triple(it, "Uhr", "Morgen wenig Sonne: nur laden, wenn nötig (oder auf einen besseren Tag warten)") }
