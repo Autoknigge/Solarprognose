@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +60,20 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
     val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else badgeColor(state)
     val inkArgb = androidx.compose.ui.graphics.toArgb(LocalInk.current)
     val f = frac.coerceIn(0f, 1f)
+    // Windrad: Rotorblätter drehen sich, je mehr Leistung, desto schneller (bei „Nacht“/keine Daten fast Stillstand)
+    val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    if (kind == BadgeKind.WIND) {
+        val speed = if (state < 0) 8f else 20f + 300f * f
+        LaunchedEffect(speed) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { t ->
+                    if (last != 0L) angle.floatValue = (angle.floatValue + (t - last) / 1e9f * speed) % 360f
+                    last = t
+                }
+            }
+        }
+    }
     androidx.compose.foundation.layout.Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -152,7 +169,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     clipRect(0f, (80f - f * 44f) * s, size.width, size.height) { drawPath(mast, col) }
                     drawRect(col, o(38f, 80f), Size(24f * s, 3.5f * s))
                     for (k in 0 until 3) {
-                        val a = Math.toRadians(270.0 + k * 120.0)
+                        val a = Math.toRadians(270.0 + k * 120.0 + angle.floatValue)
                         drawLine(col, o(50f, 33f), o(50f + Math.cos(a).toFloat() * 25f, 33f + Math.sin(a).toFloat() * 25f), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
                     }
                     drawCircle(Color.White, radius = 4f * s, center = o(50f, 33f))
