@@ -190,7 +190,8 @@ object Extras {
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
-        return ChargePlan(solarRes, null, if (solarRes == null) tip else null)
+        // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to "Bestes Angebot der nächsten Tage, aber nur mäßig: das Netz wird dabei nicht entlastet" }, tip)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
