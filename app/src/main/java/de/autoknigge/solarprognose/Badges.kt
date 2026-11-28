@@ -94,19 +94,11 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                                 drawCircle(c, radius = 20f * s, center = o(50f, 50f))
                                 for (k in 0 until 8) ray(c, k * 45.0, 25f, 41f, 6f, 1f)
                             }
-                            1 -> { // Scheibe mit gewelltem Rand und hellem Innenring
-                                drawCircle(c, radius = 28f * s, center = o(50f, 50f))
-                                for (k in 0 until 16) {
-                                    val a = Math.toRadians(k * 22.5)
-                                    drawCircle(c, radius = 5f * s, center = o(50f + Math.cos(a).toFloat() * 30f, 50f + Math.sin(a).toFloat() * 30f))
-                                }
-                                drawCircle(Color.White.copy(alpha = 0.85f), radius = 24f * s, center = o(50f, 50f), style = Stroke(1.6f * s))
-                            }
-                            2 -> { // zehn kurze, breite Strahlen
+                            1 -> { // zehn kurze, breite Strahlen
                                 drawCircle(c, radius = 26f * s, center = o(50f, 50f))
                                 for (k in 0 until 10) ray(c, -90.0 + k * 36.0, 31f, 46f, 10f, 7f)
                             }
-                            3 -> { // sechzehn Strahlen mit runden Enden, lang und kurz im Wechsel
+                            2 -> { // sechzehn Strahlen mit runden Enden, lang und kurz im Wechsel
                                 drawCircle(c, radius = 25f * s, center = o(50f, 50f))
                                 for (k in 0 until 16) {
                                     val a = Math.toRadians(-90.0 + k * 22.5)
@@ -114,9 +106,18 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                                     drawLine(c, o(50f + Math.cos(a).toFloat() * 32f, 50f + Math.sin(a).toFloat() * 32f), o(50f + Math.cos(a).toFloat() * len, 50f + Math.sin(a).toFloat() * len), strokeWidth = 5f * s, cap = StrokeCap.Round)
                                 }
                             }
-                            4 -> { // sechzehn spitze Strahlen, lang und kurz im Wechsel
+                            3 -> { // sechzehn spitze Strahlen, lang und kurz im Wechsel
                                 drawCircle(c, radius = 26f * s, center = o(50f, 50f))
                                 for (k in 0 until 16) ray(c, -90.0 + k * 22.5, 31f, if (k % 2 == 0) 48f else 41f, 7f, 1.5f)
+                            }
+                            4 -> { // glänzende Sonne: breite, weich auslaufende Strahlen und Glanzlicht
+                                for (k in 0 until 30) {
+                                    val dg = -90.0 + k * 12.0
+                                    ray(c, dg, 28f, 47f, 9f, 3.5f)
+                                }
+                                drawCircle(c, radius = 29f * s, center = o(50f, 50f))
+                                drawCircle(Color.Black.copy(alpha = 0.18f), radius = 29f * s, center = o(50f, 50f), style = Stroke(1.6f * s))
+                                drawOval(Color.White.copy(alpha = 0.25f), topLeft = o(34f, 27f), size = Size(32f * s, 20f * s))
                             }
                             else -> { // Vollsonne: 36 schmale Strahlen
                                 drawCircle(c, radius = 23f * s, center = o(50f, 50f))
