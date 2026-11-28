@@ -297,7 +297,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)
                 )
             }
-            IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Aktualisieren", tint = Ink) }
+            val hapticRefresh = androidx.compose.ui.platform.LocalHapticFeedback.current
+            IconButton(onClick = { hapticRefresh.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); vm.refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Aktualisieren", tint = Ink) }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Einstellungen", tint = Ink) }
         }
             Row(verticalAlignment = Alignment.CenterVertically) {

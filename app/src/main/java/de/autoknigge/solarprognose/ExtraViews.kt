@@ -1123,9 +1123,9 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
 @Composable
 fun ChargeCard(plan: Extras.ChargePlan) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    val ink = androidx.compose.ui.graphics.Color(0xFF1A1100)
-    val green = androidx.compose.ui.graphics.Color(0xFF0B5E2E)
-    val blue = androidx.compose.ui.graphics.Color(0xFF002F6C)
+    val ink = androidx.compose.ui.graphics.Color.Black
+    val green = androidx.compose.ui.graphics.Color.Black
+    val blue = androidx.compose.ui.graphics.Color.Black
     val gold = androidx.compose.ui.graphics.Color(0xFFE8B923)
     Column(
         Modifier.fillMaxWidth()
@@ -1149,7 +1149,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                     Text(" " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
                 }
                 Text(res.first, fontSize = if (res.first.endsWith("Uhr")) 24.sp else 14.sp, fontWeight = FontWeight.Bold, color = c)
-                if (res.second.isNotEmpty()) Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
+                if (res.second.isNotEmpty()) Text(res.second, fontSize = 12.sp, color = ink, lineHeight = 16.sp)
             }
         }
         row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar
@@ -1160,6 +1160,6 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 else "Lade trotzdem aus dem Netz: Wochenende, die Industrie braucht weniger Strom."
             }))
         row("⚡", "Netzstrom", blue, plan.grid)
-        if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
+        if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
