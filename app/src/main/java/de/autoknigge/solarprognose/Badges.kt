@@ -57,7 +57,7 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
  */
 @Composable
 fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
-    val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else badgeColor(state)
+    val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else if (kind == BadgeKind.WIND) Color(0xFF00569D) else badgeColor(state)
     val inkArgb = androidx.compose.ui.graphics.toArgb(LocalInk.current)
     val f = frac.coerceIn(0f, 1f)
     // Windrad: Rotorblätter drehen sich, je mehr Leistung, desto schneller (bei „Nacht“/keine Daten fast Stillstand)
@@ -165,8 +165,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     val mast = Path().apply {
                         moveTo(47.5f * s, 36f * s); lineTo(52.5f * s, 36f * s); lineTo(55f * s, 80f * s); lineTo(45f * s, 80f * s); close()
                     }
-                    drawPath(mast, dim)
-                    clipRect(0f, (80f - f * 44f) * s, size.width, size.height) { drawPath(mast, col) }
+                    drawPath(mast, col) // immer volle Farbe, keine Füllstandsanzeige
                     drawRect(col, o(38f, 80f), Size(24f * s, 3.5f * s))
                     for (k in 0 until 3) {
                         val a = Math.toRadians(270.0 + k * 120.0 + angle.floatValue)
@@ -207,7 +206,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     }
                     val base = ty + ts / 3f
                     pt.style = android.graphics.Paint.Style.STROKE
-                    pt.strokeWidth = (if (kind == BadgeKind.WIND) 4.2f else 3.2f) * s
+                    pt.strokeWidth = (if (kind == BadgeKind.WIND) 3.0f else 3.2f) * s
                     pt.strokeJoin = android.graphics.Paint.Join.ROUND
                     pt.color = edge
                     nc.drawText(label, 50f * s, base, pt)
@@ -226,8 +225,8 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     pass(0f, yLine, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
                     pass(yLine, size.height, 0xFF101010.toInt(), 0xFFFFFFFF.toInt())
                 } else {
-                    // Windrad: überall weiße Schrift mit kräftigem schwarzem Rand, auf Mast, Farbfläche und Hintergrund lesbar
-                    pass(0f, size.height, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
+                    // Windrad: weiße Schrift mit dunkelblauem Rand, auf Mast, Farbfläche und Hintergrund lesbar
+                    pass(0f, size.height, 0xFFFFFFFF.toInt(), 0xFF00243F.toInt())
                 }
             }
         }
