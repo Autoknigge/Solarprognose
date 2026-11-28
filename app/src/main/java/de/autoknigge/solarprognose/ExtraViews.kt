@@ -1007,25 +1007,6 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     drawPath(area, Color(0xE69AD8FF))
                     drawPath(line, Color(0xFF3FA9F5), style = Stroke(width = 1.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
 
-                    // Windstärke (Bft 0-12, geglättet) über dem Regenfeld
-                    if (hasWind) {
-                        val ws = DoubleArray(n) { i ->
-                            var sum = 0.0; var c = 0
-                            for (j in maxOf(0, i - 1)..minOf(n - 1, i + 1)) if (!windArr[j].isNaN()) { sum += windArr[j]; c++ }
-                            if (c > 0) sum / c else Double.NaN
-                        }
-                        val wp = (0 until n).filter { !ws[it].isNaN() }.map { Offset((it + 0.5f) * cw, r0 + rh - (ws[it] / 12.0 * rh).toFloat().coerceIn(0f, rh)) }
-                        if (wp.size > 1) {
-                            val wl = Path()
-                            wl.moveTo(wp[0].x, wp[0].y)
-                            for (i in 1 until wp.size) {
-                                val mx = (wp[i - 1].x + wp[i].x) / 2f
-                                wl.cubicTo(mx, wp[i - 1].y, mx, wp[i].y, wp[i].x, wp[i].y)
-                            }
-                            drawPath(wl, windCol, style = Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 6f))))
-                        }
-                    }
-
                     // Temperaturkurve (geglättet) über dem Regenfeld
                     val tv = tempArr.filter { !it.isNaN() }
                     if (tv.size > 3) {
@@ -1063,6 +1044,26 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                         drawLine(Color(0x33FFFFFF), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx(), pathEffect = dash)
                     }
 
+                    // Windstärke (Bft 0-12, geglättet) im Wolkenfeld
+                    if (hasWind) {
+                        val ws = DoubleArray(n) { i ->
+                            var sum = 0.0; var c = 0
+                            for (j in maxOf(0, i - 1)..minOf(n - 1, i + 1)) if (!windArr[j].isNaN()) { sum += windArr[j]; c++ }
+                            if (c > 0) sum / c else Double.NaN
+                        }
+                        val wp = (0 until n).filter { !ws[it].isNaN() }.map { Offset((it + 0.5f) * cw, h0 + hh - (ws[it] / 12.0 * hh).toFloat().coerceIn(0f, hh)) }
+                        if (wp.size > 1) {
+                            val wl = Path()
+                            wl.moveTo(wp[0].x, wp[0].y)
+                            for (i in 1 until wp.size) {
+                                val mx = (wp[i - 1].x + wp[i].x) / 2f
+                                wl.cubicTo(mx, wp[i - 1].y, mx, wp[i].y, wp[i].x, wp[i].y)
+                            }
+                            drawPath(wl, Color(0xAA000000), style = Stroke(width = 4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                            drawPath(wl, Color(0xFFFFE600), style = Stroke(width = 2.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        }
+                    }
+
                     // Achsen: Stundenmarken unter beiden Feldern, Tagesgrenzen
                     for ((axisY, top) in listOf(base to r0, (h0 + hh) to h0)) {
                         drawLine(Color(0xFF2A1800), Offset(0f, axisY), Offset(w, axisY), strokeWidth = 1.dp.toPx())
@@ -1096,16 +1097,16 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             if (hasWind) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
                 val wpt = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF0B5E2E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
-                val r0 = hdrH.toPx()
-                val rh = rainH.toPx()
+                val h0 = hdrH.toPx() + rainH.toPx() + labH.toPx() + gap.toPx()
+                val hh = heatH.toPx()
                 for (b in 0..12 step 2) {
-                    val y = r0 + rh - (b / 12f * rh)
+                    val y = h0 + hh - (b / 12f * hh)
                     nc.drawText("$b", 4.dp.toPx(), y + 4.dp.toPx(), wpt)
                 }
                 nc.save()
-                nc.rotate(90f, 28.dp.toPx(), r0 + rh / 2)
+                nc.rotate(90f, 28.dp.toPx(), h0 + hh / 2)
                 wpt.textAlign = android.graphics.Paint.Align.CENTER
-                nc.drawText("Wind (Bft)", 28.dp.toPx(), r0 + rh / 2 + 4.dp.toPx(), wpt)
+                nc.drawText("Wind (Bft)", 28.dp.toPx(), h0 + hh / 2 + 4.dp.toPx(), wpt)
                 nc.restore()
             }
             if (tvAll.size > 3) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
