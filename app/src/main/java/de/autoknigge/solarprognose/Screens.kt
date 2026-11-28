@@ -521,10 +521,12 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 }
 
                 val nowKw = nowC?.let { forecast.hours.getOrNull(Math.floor(it).toInt() + 1)?.power?.div(1000.0)?.times(if (satIcon != null) modelFk * corr else fk) }
+                val renFc = remember { mutableStateOf<List<Pair<Long, Double>>?>(null) }
+                LaunchedEffect(eveningSwitch) { if (eveningSwitch) renFc.value = Extras.loadRenForecast() }
                 if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, chargeAdvice = run {
                     val hs = forecast.hours.subList(d1.start, minOf(d1.end, forecast.hours.size))
                     val d2 = forecast.days.getOrNull(2)
-                    Extras.chargeAdvice(adjDay(d1).kwh, hs, d2?.let { adjDay(it).kwh }, d2?.let { forecast.hours.subList(it.start, minOf(it.end, forecast.hours.size)) }, vm.prices, java.time.Instant.now().epochSecond)
+                    Extras.chargeAdvice(adjDay(d1).kwh, hs, d2?.let { adjDay(it).kwh }, d2?.let { forecast.hours.subList(it.start, minOf(it.end, forecast.hours.size)) }, vm.prices, renFc.value, java.time.Instant.now().epochSecond)
                 }, firstKwh = run {
                     var cum = 0.0
                     var res: String? = null

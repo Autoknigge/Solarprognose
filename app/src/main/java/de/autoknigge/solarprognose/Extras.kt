@@ -91,7 +91,7 @@ object Extras {
      * 3. Sonst (schlechter Tag, Strom knapp): ist übermorgen mehr Sonne zu erwarten, empfiehlt die App, auf übermorgen auszuweichen.
      * 4. Sonst die günstigste Zeit bzw. die stärkste Phase der Anlage, mit Hinweis, nur bei Bedarf zu laden.
      */
-    fun chargeAdvice(pvKwh: Double, hs: List<Hour>, nextKwh: Double?, nextHs: List<Hour>?, prices: List<PriceHour>?, nowSec: Long): Triple<String, String, String>? {
+    fun chargeAdvice(pvKwh: Double, hs: List<Hour>, nextKwh: Double?, nextHs: List<Hour>?, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): Triple<String, String, String>? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         fun sunWindow(h: List<Hour>): String? {
             if (h.isEmpty()) return null
@@ -127,11 +127,32 @@ object Extras {
                 cheap = fmt(h0, h1 % 24)
             }
         }
-        if (cheap != null && cheapVal < (if (wkTomorrow) 15.0 else 10.0)) {
+        // Prognose des Anteils von Wind und Sonne (und anderen Erneuerbaren) an der Last: Wind allein kann schon ein großes Überangebot erzeugen
+        var renBlk: String? = null
+        var renAvg = 0.0
+        val rf = ren?.filter { it.first + 3600 > nowSec && it.first < nowSec + 24 * 3600 }?.sortedBy { it.first }
+        if (rf != null && rf.size >= 6) {
+            val n = 4
+            var bi = -1; var bv = -1.0
+            for (i in 0..rf.size - n) {
+                var ok = true
+                for (k in 1 until n) if (rf[i + k].first - rf[i + k - 1].first != 3600L) ok = false
+                if (!ok) continue
+                val v = (0 until n).sumOf { rf[i + it].second } / n
+                if (v > bv) { bv = v; bi = i }
+            }
+            if (bi >= 0) {
+                renAvg = bv
+                renBlk = fmt(java.time.Instant.ofEpochSecond(rf[bi].first).atZone(berlin).hour, (java.time.Instant.ofEpochSecond(rf[bi + n - 1].first).atZone(berlin).hour + 1) % 24)
+            }
+        }
+        val blk = renBlk ?: cheap
+        val surplus = (renBlk != null && renAvg >= 70.0) || (cheap != null && cheapVal < (if (wkTomorrow) 15.0 else 10.0))
+        if (blk != null && (surplus || (wkTomorrow && (renBlk != null || cheap != null)))) {
             val why = if (wkTomorrow) "Wochenende: Industrie braucht deutlich weniger Strom, das Netz wird kaum belastet"
-                else if (cheapVal <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet"
+                else if ((renBlk != null && renAvg >= 85.0) || (renBlk == null && cheapVal <= 0.5)) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet"
                 else "viel Wind- und Solarstrom im Netz, das Netz wird kaum belastet"
-            return Triple(cheap, "Uhr", why)
+            return Triple(blk, "Uhr", why)
         }
         // schlechter Tag und knapper Strom: Ausweichen auf übermorgen, wenn dort die Anlage genug liefert
         if (nextKwh != null && nextHs != null) {
@@ -143,7 +164,7 @@ object Extras {
                 sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Morgen wenig Sonne, Strom knapp. Besser übermorgen laden: Anlage liefert dann etwa " + kw + " kWh") }
             }
         }
-        if (cheap != null) return Triple(cheap, "Uhr", "Morgen wenig Sonne, Strom knapp: nur laden, wenn nötig (oder auf einen besseren Tag warten)")
+        if (blk != null) return Triple(blk, "Uhr", "Morgen wenig Sonne, Strom knapp: nur laden, wenn nötig (oder auf einen besseren Tag warten)")
         sunWindow(hs)?.let { return Triple(it, "Uhr", "Morgen wenig Sonne: nur laden, wenn nötig (oder auf einen besseren Tag warten)") }
         return null
     }
@@ -603,6 +624,31 @@ object Extras {
             return r.getDouble(best) to sol
         } catch (e: Exception) {
             return null
+        }
+    }
+
+    private var renFcCache: Pair<Long, List<Pair<Long, Double>>>? = null
+
+    /** Prognose des Anteils erneuerbarer Energien an der Last (Wind, Sonne u. a.), je Stunde gemittelt: (Stundenbeginn in Sekunden, Prozent). */
+    suspend fun loadRenForecast(): List<Pair<Long, Double>>? = withContext(Dispatchers.IO) {
+        renFcCache?.let { if (System.currentTimeMillis() - it.first < 30L * 60 * 1000) return@withContext it.second }
+        try {
+            val o = JSONObject(ecGet("https://api.energy-charts.info/ren_share_forecast?country=de"))
+            val t = o.getJSONArray("unix_seconds")
+            val r = o.optJSONArray("ren_share") ?: return@withContext null
+            val sum = java.util.TreeMap<Long, DoubleArray>()
+            for (i in 0 until minOf(t.length(), r.length())) {
+                if (r.isNull(i)) continue
+                val hs = t.getLong(i) / 3600L * 3600L
+                val a = sum.getOrPut(hs) { DoubleArray(2) }
+                a[0] += r.getDouble(i); a[1] += 1.0
+            }
+            val out = sum.entries.map { it.key to it.value[0] / it.value[1] }
+            if (out.size < 6) return@withContext null
+            renFcCache = System.currentTimeMillis() to out
+            out
+        } catch (e: Exception) {
+            null
         }
     }
 
