@@ -83,62 +83,72 @@ object Extras {
         else -> WeatherKind.Cloud
     }
 
+    /** Ein Prognosetag für die Ladeempfehlung: Datum, PV-Ertrag in kWh, stündliche Werte. */
+    class ChargeDay(val date: LocalDate, val kwh: Double, val hours: List<Hour>)
+
     /**
-     * Empfehlung zum E-Auto-Laden (Zeitraum, Einheit, Begründung):
-     * 1. Gibt die eigene Anlage morgen mindestens 30 kWh her: zur Mittagszeit laden.
-     * Samstag/Sonntag werden bevorzugt (Industrie braucht deutlich weniger Strom, Gesamtlast rund 20 GW niedriger).
-     * 2. Sonst, wenn die Börsenpreise ein Überangebot an Wind/Sonne zeigen (günstigste vier Stunden unter 10 ct): dann laden. Die Preise sind nur ein Hinweis auf das Angebot im Netz, kein Tarifpreis.
-     * 3. Sonst (schlechter Tag, Strom knapp): ist übermorgen mehr Sonne zu erwarten, empfiehlt die App, auf übermorgen auszuweichen.
-     * 4. Sonst die günstigste Zeit bzw. die stärkste Phase der Anlage, mit Hinweis, nur bei Bedarf zu laden.
+     * Empfehlung zum E-Auto-Laden für die Zeit von jetzt bis zu drei Tage voraus: (Zeitraum, Einheit, Begründung).
+     * 1. Erster Tag, an dem die eigene Anlage mindestens 30 kWh liefert: Zeitraum mit starker Erzeugung.
+     * 2. Sonst der Zeitraum mit dem größten Anteil an Wind- und Solarstrom im Netz (Anteilsprognose, intern gestützt durch Börsenpreise,
+     *    die nie angezeigt werden). Samstag und Sonntag werden bevorzugt, weil die Industrie dann viel weniger Strom braucht.
+     * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
-    fun chargeAdvice(pvKwh: Double, hs: List<Hour>, nextKwh: Double?, nextHs: List<Hour>?, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): Triple<String, String, String>? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): Triple<String, String, String>? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
-        fun sunWindow(h: List<Hour>): String? {
-            if (h.isEmpty()) return null
-            val mx = h.maxOf { it.power }
-            if (mx <= 0.0) return null
-            val pk = h.indexOfFirst { it.power == mx }
-            var a = pk; var b = pk
-            while (a > 0 && h[a - 1].power >= 0.6 * mx) a--
-            while (b < h.size - 1 && h[b + 1].power >= 0.6 * mx) b++
-            return fmt(h[a].hour - 1, h[b].hour)
+        val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
+        val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
+        val horizonEnd = nowSec + 72 * 3600L
+        fun label(d: LocalDate): String = when (java.time.temporal.ChronoUnit.DAYS.between(today, d)) {
+            0L -> "heute"; 1L -> "morgen"; 2L -> "übermorgen"
+            else -> listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.dayOfWeek.value - 1]
         }
-        fun weekend(h: List<Hour>?): Boolean = h?.firstOrNull()?.let { try { java.time.LocalDate.parse(it.date).dayOfWeek.value >= 6 } catch (e: Exception) { false } } ?: false
-        val wkTomorrow = weekend(hs)
-        val wkNext = weekend(nextHs)
-        if (pvKwh >= 30.0) sunWindow(hs)?.let { return Triple(it, "Uhr", "Sonne: Anlage liefert morgen über 30 kWh") }
-        // Zeitraum mit viel Wind- und Solarstrom im Netz: stündliche Werte aus Anteils-Prognose (Wind allein kann schon ein Überangebot erzeugen) und Börsenpreisen (nur intern)
+        fun isWeekend(d: LocalDate) = d.dayOfWeek.value >= 6
+        fun epochAt(d: LocalDate, hour: Int): Long = d.atStartOfDay(berlin).plusHours(hour.toLong()).toEpochSecond()
+
+        // 1) eigene Anlage
+        for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < horizonEnd }.sortedBy { it.date }) {
+            if (d.kwh < 30.0 || d.hours.isEmpty()) continue
+            val mx = d.hours.maxOf { it.power }
+            if (mx <= 0.0) continue
+            val pk = d.hours.indexOfFirst { it.power == mx }
+            var a = pk; var b = pk
+            while (a > 0 && d.hours[a - 1].power >= 0.6 * mx) a--
+            while (b < d.hours.size - 1 && d.hours[b + 1].power >= 0.6 * mx) b++
+            val h0 = d.hours[a].hour - 1
+            val h1 = d.hours[b].hour
+            if (epochAt(d.date, h1) <= nowSec) continue
+            val from = if (d.date == today) maxOf(h0, nowHour) else h0
+            return Triple(label(d.date) + " " + fmt(from, h1), "Uhr", "Sonne: Anlage liefert " + label(d.date) + " über 30 kWh")
+        }
+
+        // 2) Angebot im Netz: Anteil von Wind und Sonne (Wind allein kann schon ein großes Überangebot erzeugen)
         val renMap = HashMap<Long, Double>()
         ren?.forEach { renMap[it.first] = it.second }
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
-        val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < nowSec + 24 * 3600 }.sorted()
-        var window: String? = null
-        var surplus = false
-        var superSurplus = false
-        var windOnly = false
+        val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
+        var best: Triple<String, String, String>? = null
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
-            val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.8
+            val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
             fun value(i: Int): Double? = if (useRen) renMap[hrs[i]] else priceMap[hrs[i]]?.let { -it }
-            // bester Vierstundenblock
+            fun dayOf(i: Int) = java.time.Instant.ofEpochSecond(hrs[i]).atZone(berlin).toLocalDate()
             val n = 4
-            var bi = -1; var bv = -Double.MAX_VALUE
+            var bi = -1; var bs = -Double.MAX_VALUE
             for (i in 0..hrs.size - n) {
                 var ok = true
                 for (k in 0 until n - 1) if (!contiguous(i + k)) ok = false
                 if (!ok) continue
                 val vs = (0 until n).map { value(i + it) }
                 if (vs.any { it == null }) continue
-                val v = vs.sumOf { it!! } / n
-                if (v > bv) { bv = v; bi = i }
+                var v = vs.sumOf { it!! } / n
+                if (isWeekend(dayOf(i))) v += if (useRen) 8.0 else 1.5   // Wochenende bevorzugen
+                if (v > bs) { bs = v; bi = i }
             }
             if (bi >= 0) {
                 val pAll = hrs.mapNotNull { priceMap[it] }
                 val pMin = pAll.minOrNull(); val pMax = pAll.maxOrNull()
-                val rAll = hrs.mapNotNull { renMap[it] }
-                val rMax = rAll.maxOrNull()
-                // Stunde zählt mit, wenn sie viel erneuerbaren Strom hat oder im unteren Viertel der Börsenpreise liegt
+                val rMax = hrs.mapNotNull { renMap[it] }.maxOrNull()
                 fun good(i: Int): Boolean {
                     val r = renMap[hrs[i]]; val p = priceMap[hrs[i]]
                     val byRen = r != null && rMax != null && r >= 0.9 * rMax
@@ -148,38 +158,28 @@ object Extras {
                 var lo = bi; var hi = bi + n - 1
                 while (lo > 0 && contiguous(lo - 1) && good(lo - 1) && hi - lo + 1 < 9) lo--
                 while (hi < hrs.size - 1 && contiguous(hi) && good(hi + 1) && hi - lo + 1 < 9) hi++
-                val h0 = java.time.Instant.ofEpochSecond(hrs[lo]).atZone(berlin).hour
+                val z0 = java.time.Instant.ofEpochSecond(hrs[lo]).atZone(berlin)
                 val h1 = (java.time.Instant.ofEpochSecond(hrs[hi]).atZone(berlin).hour + 1) % 24
-                window = fmt(h0, h1)
+                val win = label(z0.toLocalDate()) + " " + fmt(z0.hour, h1)
                 val blockRen = (0 until n).mapNotNull { renMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val blockPrice = (0 until n).mapNotNull { priceMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
-                surplus = (blockRen != null && blockRen >= 70.0) || (blockPrice != null && blockPrice < (if (wkTomorrow) 15.0 else 10.0))
-                superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
-                // Fenster überwiegend nachts: der Überschuss kommt dann vom Wind
-                windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
+                val wk = isWeekend(z0.toLocalDate())
+                val surplus = (blockRen != null && blockRen >= 70.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
+                val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
+                val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
+                val src = if (windOnly) "Windstrom" else "Wind- und Solarstrom"
+                if (surplus || wk) {
+                    val grid = if (superSurplus) "Überangebot an $src" else if (surplus) "viel $src im Netz" else null
+                    val why = (if (grid != null && wk) "$grid und Wochenende (Industrie braucht weniger Strom)"
+                        else grid ?: "Wochenende: Industrie braucht weniger Strom") + ": das Netz wird weniger stark belastet"
+                    return Triple(win, "Uhr", why)
+                }
+                best = Triple(win, "Uhr", "")
             }
         }
-        val blk = window
-        if (blk != null && (surplus || wkTomorrow)) {
-            val grid = if (superSurplus) "Überangebot an " + (if (windOnly) "Windstrom" else "Wind- und Solarstrom") else if (surplus) "viel " + (if (windOnly) "Windstrom" else "Wind- und Solarstrom") + " im Netz" else null
-            val why = (if (grid != null && wkTomorrow) grid + " und Wochenende (Industrie braucht weniger Strom)"
-                else if (grid != null) grid
-                else "Wochenende: Industrie braucht weniger Strom") + ": das Netz wird weniger stark belastet"
-            return Triple(blk, "Uhr", why)
-        }
-        // schlechter Tag und knapper Strom: Ausweichen auf übermorgen, wenn dort die Anlage genug liefert
-        if (nextKwh != null && nextHs != null) {
-            val kw = String.format(java.util.Locale.GERMANY, "%.0f", nextKwh)
-            if (wkNext && !wkTomorrow && nextKwh >= pvKwh) {
-                sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Übermorgen ist Wochenende: Industrie braucht weniger Strom, das Netz wird weniger stark belastet. Anlage liefert dann etwa " + kw + " kWh") }
-            }
-            if (nextKwh >= 30.0 && nextKwh > pvKwh * 1.3) {
-                sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Morgen wenig Sonne, Strom knapp. Besser übermorgen laden: Anlage liefert dann etwa " + kw + " kWh") }
-            }
-        }
-        if (blk != null) return Triple(blk, "Uhr", "Morgen wenig Sonne, Strom knapp: nur laden, wenn nötig (oder auf einen besseren Tag warten)")
-        sunWindow(hs)?.let { return Triple(it, "Uhr", "Morgen wenig Sonne: nur laden, wenn nötig (oder auf einen besseren Tag warten)") }
-        return null
+        // 3) kein ordentliches Angebot (Dunkelflaute)
+        val tip = "Kaum Wind und Sonne in den nächsten Tagen (Dunkelflaute): nur so viel laden wie nötig und bei besserem Angebot nachladen"
+        return if (best != null) Triple(best.first, "Uhr", tip) else Triple("–", "", tip)
     }
 
     /** Windstärke nach Beaufort aus km/h. */

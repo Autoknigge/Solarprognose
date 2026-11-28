@@ -1131,8 +1131,8 @@ fun ChargeCard(advice: Triple<String, String, String>) {
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text("E-Auto laden", fontSize = 13.sp, color = ink.copy(alpha = 0.75f), fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(advice.first, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = ink)
+        if (advice.first != "–") Row(verticalAlignment = Alignment.Bottom) {
+            Text(advice.first, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = ink)
             Text(" " + advice.second, fontSize = 15.sp, color = ink, modifier = Modifier.padding(bottom = 4.dp))
         }
         Text(advice.third, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
