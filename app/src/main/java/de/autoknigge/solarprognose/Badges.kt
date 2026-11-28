@@ -117,7 +117,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             }
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
             val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 86f - f * 72f }) * s
-            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 21f else 26f) else (if (label.length >= 4) 17f else 22f)) * s
+            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 21f else 26f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
             val ty = (if (kind == BadgeKind.WIND) 68f else 50f) * s
             drawIntoCanvas { cv ->
                 val nc = cv.nativeCanvas
@@ -131,7 +131,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     }
                     val base = ty + ts / 3f
                     pt.style = android.graphics.Paint.Style.STROKE
-                    pt.strokeWidth = (if (kind == BadgeKind.TANK) 3.2f else 4.2f) * s
+                    pt.strokeWidth = (if (kind == BadgeKind.WIND) 4.2f else 3.2f) * s
                     pt.strokeJoin = android.graphics.Paint.Join.ROUND
                     pt.color = edge
                     nc.drawText(label, 50f * s, base, pt)
@@ -140,11 +140,11 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     nc.drawText(label, 50f * s, base, pt)
                     nc.restore()
                 }
-                if (kind == BadgeKind.TANK) {
+                if (kind != BadgeKind.WIND) {
                     pass(0f, yLine, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
                     pass(yLine, size.height, 0xFF101010.toInt(), 0xFFFFFFFF.toInt())
                 } else {
-                    // Freie Symbole: überall weiße Schrift mit kräftigem schwarzem Rand, auf Mast, Farbfläche und Hintergrund lesbar
+                    // Windrad: überall weiße Schrift mit kräftigem schwarzem Rand, auf Mast, Farbfläche und Hintergrund lesbar
                     pass(0f, size.height, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
                 }
             }
