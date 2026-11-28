@@ -844,7 +844,7 @@ private fun profileCloudAt(d: ProfileData, i: Int, hm: Double): Double {
 @Composable
 fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temps: Map<String, Double> = emptyMap(), winds: Map<String, Double> = emptyMap()) {
     SectionCard(
-        title = "Niederschlag und Wolken",
+        title = "Niederschlag, Wolken und Wind",
         bg = Color(0xFFDC6601), borderColor = Color(0xFFF7C46A), inkColor = Color.White, mutedColor = Color(0xFFFFE9D6)
     ) {
         if (d == null || d.time.isEmpty()) {
