@@ -94,7 +94,7 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false)
 
     fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
@@ -183,7 +183,7 @@ object Extras {
                     val grid = if (superSurplus) "Überangebot an $src" else if (surplus) "viel $src im Netz" else null
                     val why = (if (grid != null && wk) "$grid und Wochenende (Industrie braucht weniger Strom)"
                         else grid ?: "Wochenende: Industrie braucht weniger Strom") + ": das Netz wird weniger stark belastet"
-                    return ChargePlan(solarRes, (win + " Uhr") to why, null)
+                    return ChargePlan(solarRes, (win + " Uhr") to why, null, true)
                 }
                 best = win
             }

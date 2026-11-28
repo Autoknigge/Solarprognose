@@ -1130,7 +1130,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
     Column(
         Modifier.fillMaxWidth()
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFAD00), androidx.compose.ui.graphics.Color(0xFFFF9913))))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(0f to androidx.compose.ui.graphics.Color(0xFFD24E01), 0.55f to androidx.compose.ui.graphics.Color(0xFFFFAD00), 1f to androidx.compose.ui.graphics.Color(0xFFFF9913)))
             .border(1.dp, gold, shape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
@@ -1148,11 +1148,12 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                     )
                     Text(" " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
                 }
-                Text(res.first, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c)
-                Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
+                Text(res.first, fontSize = if (res.first.endsWith("Uhr")) 24.sp else 14.sp, fontWeight = FontWeight.Bold, color = c)
+                if (res.second.isNotEmpty()) Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
             }
         }
-        row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar)
+        row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar
+            ?: ("Kein Solarüberschuss in den nächsten 3 Tagen" to (if (plan.gridGood && plan.grid != null) "Lade trotzdem aus dem Netz: " + plan.grid.second else "")))
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
