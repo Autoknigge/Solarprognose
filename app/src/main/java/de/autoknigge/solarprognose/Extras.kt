@@ -103,6 +103,12 @@ object Extras {
             else -> listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.dayOfWeek.value - 1]
         }
         fun isWeekend(d: LocalDate) = d.dayOfWeek.value >= 6
+        // Für heute je nach Abstand des Beginns: jetzt / gleich / nachher / in Kürze, sonst Tag
+        fun startLabel(d: LocalDate, startEpoch: Long): String {
+            if (d != today) return label(d)
+            val dh = (startEpoch - nowSec) / 3600.0
+            return when { dh <= 0.0 -> "jetzt"; dh <= 2.0 -> "gleich"; dh <= 4.0 -> "nachher"; dh <= 7.0 -> "in Kürze"; else -> "heute" }
+        }
         fun epochAt(d: LocalDate, hour: Int): Long = d.atStartOfDay(berlin).plusHours(hour.toLong()).toEpochSecond()
 
         // 1) eigene Anlage
@@ -118,7 +124,7 @@ object Extras {
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
-            return Triple(label(d.date) + " " + fmt(from, h1), "Uhr", "Sonne: Anlage liefert " + label(d.date) + " über 30 kWh")
+            return Triple(startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1), "Uhr", "Sonne: Anlage liefert " + label(d.date) + " über 30 kWh")
         }
 
         // 2) Angebot im Netz: Anteil von Wind und Sonne (Wind allein kann schon ein großes Überangebot erzeugen)
@@ -160,7 +166,7 @@ object Extras {
                 while (hi < hrs.size - 1 && contiguous(hi) && good(hi + 1) && hi - lo + 1 < 9) hi++
                 val z0 = java.time.Instant.ofEpochSecond(hrs[lo]).atZone(berlin)
                 val h1 = (java.time.Instant.ofEpochSecond(hrs[hi]).atZone(berlin).hour + 1) % 24
-                val win = label(z0.toLocalDate()) + " " + fmt(z0.hour, h1)
+                val win = startLabel(z0.toLocalDate(), hrs[lo]) + " " + fmt(z0.hour, h1)
                 val blockRen = (0 until n).mapNotNull { renMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val blockPrice = (0 until n).mapNotNull { priceMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val wk = isWeekend(z0.toLocalDate())
