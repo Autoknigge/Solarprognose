@@ -53,7 +53,8 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
  */
 @Composable
 fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
-    val col = badgeColor(state)
+    val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFF1B04C))[state] else badgeColor(state)
+    val inkArgb = androidx.compose.ui.graphics.toArgb(LocalInk.current)
     val f = frac.coerceIn(0f, 1f)
     androidx.compose.foundation.layout.Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
@@ -183,7 +184,14 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     nc.drawText(label, 50f * s, base, pt)
                     nc.restore()
                 }
-                if (kind != BadgeKind.WIND) {
+                if (kind == BadgeKind.SUN) {
+                    // Ohne Hintergrund: über der Füllung in Textfarbe der App, auf der Füllung weiß (dunkle Töne) bzw. schwarz (helle Töne)
+                    val lin = { v: Float -> if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat() }
+                    val lum = 0.2126f * lin(col.red) + 0.7152f * lin(col.green) + 0.0722f * lin(col.blue)
+                    val onFill = if (lum < 0.30f) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                    pass(0f, yLine, inkArgb, 0)
+                    pass(yLine, size.height, onFill, 0)
+                } else if (kind != BadgeKind.WIND) {
                     pass(0f, yLine, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
                     pass(yLine, size.height, 0xFF101010.toInt(), 0xFFFFFFFF.toInt())
                 } else {
