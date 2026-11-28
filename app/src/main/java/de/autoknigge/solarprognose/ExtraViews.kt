@@ -842,7 +842,7 @@ private fun profileCloudAt(d: ProfileData, i: Int, hm: Double): Double {
 
 /** Niederschlag (mm/h, geglättet) und Wolkenprofil 0 bis 14 km in Wetterkarten-Optik: Tagesköpfe, Tag/Nacht-Bänder, seitlich verschiebbar. */
 @Composable
-fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temps: Map<String, Double> = emptyMap()) {
+fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temps: Map<String, Double> = emptyMap(), winds: Map<String, Double> = emptyMap()) {
     SectionCard(
         title = "Niederschlag und Wolken",
         bg = Color(0xFFDC6601), borderColor = Color(0xFFF7C46A), inkColor = Color.White, mutedColor = Color(0xFFFFE9D6)
@@ -894,6 +894,9 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             }
             bmp.asImageBitmap()
         }
+        val windArr = remember(d, winds) { DoubleArray(n) { i -> winds[d.time[i].substring(0, 13)]?.let { Extras.bft(it).toDouble() } ?: Double.NaN } }
+        val hasWind = windArr.any { !it.isNaN() }
+        val windCol = Color(0xFF0B5E2E)
         val colW = 11.dp
         val hdrH = 44.dp
         val rainH = 140.dp
@@ -1004,6 +1007,25 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     drawPath(area, Color(0xE69AD8FF))
                     drawPath(line, Color(0xFF3FA9F5), style = Stroke(width = 1.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
 
+                    // Windstärke (Bft 0-12, geglättet) über dem Regenfeld
+                    if (hasWind) {
+                        val ws = DoubleArray(n) { i ->
+                            var sum = 0.0; var c = 0
+                            for (j in maxOf(0, i - 1)..minOf(n - 1, i + 1)) if (!windArr[j].isNaN()) { sum += windArr[j]; c++ }
+                            if (c > 0) sum / c else Double.NaN
+                        }
+                        val wp = (0 until n).filter { !ws[it].isNaN() }.map { Offset((it + 0.5f) * cw, r0 + rh - (ws[it] / 12.0 * rh).toFloat().coerceIn(0f, rh)) }
+                        if (wp.size > 1) {
+                            val wl = Path()
+                            wl.moveTo(wp[0].x, wp[0].y)
+                            for (i in 1 until wp.size) {
+                                val mx = (wp[i - 1].x + wp[i].x) / 2f
+                                wl.cubicTo(mx, wp[i - 1].y, mx, wp[i].y, wp[i].x, wp[i].y)
+                            }
+                            drawPath(wl, windCol, style = Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 6f))))
+                        }
+                    }
+
                     // Temperaturkurve (geglättet) über dem Regenfeld
                     val tv = tempArr.filter { !it.isNaN() }
                     if (tv.size > 3) {
@@ -1071,6 +1093,21 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     }
                 }
             }
+            if (hasWind) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
+                val wpt = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF0B5E2E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
+                val nc = drawContext.canvas.nativeCanvas
+                val r0 = hdrH.toPx()
+                val rh = rainH.toPx()
+                for (b in 0..12 step 2) {
+                    val y = r0 + rh - (b / 12f * rh)
+                    nc.drawText("$b", 4.dp.toPx(), y + 4.dp.toPx(), wpt)
+                }
+                nc.save()
+                nc.rotate(90f, 28.dp.toPx(), r0 + rh / 2)
+                wpt.textAlign = android.graphics.Paint.Align.CENTER
+                nc.drawText("Wind (Bft)", 28.dp.toPx(), r0 + rh / 2 + 4.dp.toPx(), wpt)
+                nc.restore()
+            }
             if (tvAll.size > 3) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
                 val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF8A0A20.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
@@ -1096,7 +1133,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             val t = d.time[s]
             val r = d.rain[s]
             Text(
-                Calc.weekday(t.substring(0, 10)) + " " + Calc.dm(t.substring(0, 10)) + " " + t.substring(11, 13) + " Uhr · " + (temps[t.substring(0, 13)]?.let { Calc.fmt0(it) + " °C · " } ?: "") + "Regen " +
+                Calc.weekday(t.substring(0, 10)) + " " + Calc.dm(t.substring(0, 10)) + " " + t.substring(11, 13) + " Uhr · " + (temps[t.substring(0, 13)]?.let { Calc.fmt0(it) + " °C · " } ?: "") + (winds[t.substring(0, 13)]?.let { "Wind " + Extras.bft(it) + " Bft · " } ?: "") + "Regen " +
                     (if (r.isNaN()) "–" else Calc.fmt1(r) + " mm/h") + " · Wolken tief " + (if (d.low[s].isNaN()) "–" else Calc.fmt0(d.low[s]) + " %") +
                     ", mittel " + (if (d.mid[s].isNaN()) "–" else Calc.fmt0(d.mid[s]) + " %") +
                     ", hoch " + (if (d.high[s].isNaN()) "–" else Calc.fmt0(d.high[s]) + " %"),
