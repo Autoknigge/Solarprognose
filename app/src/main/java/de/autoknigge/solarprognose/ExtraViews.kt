@@ -1153,7 +1153,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             }
         }
         row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar
-            ?: ("Kein Solarüberschuss in den nächsten 3 Tagen" to (if (plan.gridGood && plan.grid != null) "Lade trotzdem aus dem Netz: " + plan.grid.second else "")))
+            ?: ("Es wird in den nächsten 3 Tagen kein nennenswerter Solarüberschuss erwartet" to ""))
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }

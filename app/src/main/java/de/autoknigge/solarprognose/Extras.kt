@@ -180,9 +180,9 @@ object Extras {
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val src = if (windOnly) "Windstrom" else "Wind- und Solarstrom"
                 if (surplus || wk) {
-                    val grid = if (superSurplus) "Überangebot an $src" else if (surplus) "viel $src im Netz" else null
+                    val grid = if (superSurplus) "Starkes Überangebot an $src" else if (surplus) "Hohes Angebot an $src" else null
                     val why = (if (grid != null && wk) "$grid und Wochenende (Industrie braucht weniger Strom)"
-                        else grid ?: "Wochenende: Industrie braucht weniger Strom") + ": das Netz wird weniger stark belastet"
+                        else grid ?: "Wochenende: Industrie braucht weniger Strom") + ", das Netz wird durch deinen Ladevorgang entlastet"
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true)
                 }
                 best = win
