@@ -75,7 +75,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             when (kind) {
                 BadgeKind.SUN -> {
                     // Form wächst mit der Auslastung (state 0..5; Nacht = 0)
-                    val shape = state.coerceIn(0, 5)
+                    val shape = state.coerceIn(0, 5).let { if (it == 4) 5 else if (it == 5) 4 else it } // Stufe 5 = Vollsonne, Stufe 6 = glänzende Sonne
                     fun ray(c: Color, deg: Double, r0: Float, r1: Float, w0: Float, w1: Float) {
                         val a = Math.toRadians(deg)
                         val cx = Math.cos(a).toFloat(); val cy = Math.sin(a).toFloat()
