@@ -217,15 +217,13 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
 }
 
 @Composable
-fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?, chargeAdvice: Triple<String, String, String>? = null) {
+fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?) {
     SectionCard(title = "") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CompactStat("Prognose morgen", Calc.fmt1(total), "kWh")
             if (firstKwh != null) CompactStat("Erste kWh um", firstKwh, "Uhr", TodayOrange)
             if (sunTotal != null) CompactStat("Sonne", Calc.fmt1(sunTotal), "h", GoldSoft)
-            if (chargeAdvice != null) CompactStat("E-Auto laden", chargeAdvice.first, chargeAdvice.second, GoldSoft)
         }
-        if (chargeAdvice != null) Text("E-Auto laden: " + chargeAdvice.third, fontSize = 11.sp, color = Muted, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         Text(
             "2 Stunden nach Sonnenuntergang: Prognose für morgen.",
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp
@@ -1117,5 +1115,26 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             else "Höhendaten gerade nicht verfügbar: vereinfachte Darstellung mit tiefen, mittleren und hohen Wolken. Quelle: Open-Meteo.com (CC BY 4.0)",
             fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp
         )
+    }
+}
+
+
+/** Eigene Kachel: wann das E-Auto am besten geladen wird (Zeitraum, Einheit, Begründung). */
+@Composable
+fun ChargeCard(advice: Triple<String, String, String>) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val ink = androidx.compose.ui.graphics.Color(0xFF1A1100)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFAD00), androidx.compose.ui.graphics.Color(0xFFFF9913))))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text("E-Auto laden", fontSize = 13.sp, color = ink.copy(alpha = 0.75f), fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(advice.first, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = ink)
+            Text(" " + advice.second, fontSize = 15.sp, color = ink, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Text(advice.third, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }

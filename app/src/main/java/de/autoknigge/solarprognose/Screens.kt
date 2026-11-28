@@ -523,11 +523,13 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 val nowKw = nowC?.let { forecast.hours.getOrNull(Math.floor(it).toInt() + 1)?.power?.div(1000.0)?.times(if (satIcon != null) modelFk * corr else fk) }
                 val renFc = remember { mutableStateOf<List<Pair<Long, Double>>?>(null) }
                 LaunchedEffect(eveningSwitch) { if (eveningSwitch) renFc.value = Extras.loadRenForecast() }
-                if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, chargeAdvice = run {
+                if (eveningSwitch && d1 != null) {
+                val chargeAdv = run {
                     val hs = forecast.hours.subList(d1.start, minOf(d1.end, forecast.hours.size))
                     val d2 = forecast.days.getOrNull(2)
                     Extras.chargeAdvice(adjDay(d1).kwh, hs, d2?.let { adjDay(it).kwh }, d2?.let { forecast.hours.subList(it.start, minOf(it.end, forecast.hours.size)) }, vm.prices, renFc.value, java.time.Instant.now().epochSecond)
-                }, firstKwh = run {
+                }
+                TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, firstKwh = run {
                     var cum = 0.0
                     var res: String? = null
                     for (h in forecast.hours.subList(d1.start, minOf(d1.end, forecast.hours.size))) {
@@ -541,7 +543,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                     res
                 })
-                else if (rest != null) TodayCard(total = d0.kwh * fk, rest = rest, diag = diagText, stationLabel = obs?.station?.let { st -> st + (obs?.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") }, onStation = { stationDialog = true },satNote = satFactor?.let { "Korrigiert nach Satellitenmessung (Einstrahlung bisher " + Calc.fmt0(it * 100) + " % des Modells " + selName + "). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: obsFactor?.let { "Frühe Schätzung nach beobachteter Bewölkung (DWD" + (obs?.station?.let { st -> ", " + st } ?: "") + ": " + Calc.fmt0(obs?.pct ?: 0.0) + " %, Modell: " + Calc.fmt0(modelCloud ?: 0.0) + " %). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: ("Modell " + selName + ". " + (spread(d0) ?: "") + " „Bisher“ aus dem Wetter berechnet, nicht gemessen."), nowKw = nowKw, sunTotal = adjDay(d0).sunH, sunRest = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) })
+                chargeAdv?.let { ChargeCard(it) }
+                } else if (rest != null) TodayCard(total = d0.kwh * fk, rest = rest, diag = diagText, stationLabel = obs?.station?.let { st -> st + (obs?.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") }, onStation = { stationDialog = true },satNote = satFactor?.let { "Korrigiert nach Satellitenmessung (Einstrahlung bisher " + Calc.fmt0(it * 100) + " % des Modells " + selName + "). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: obsFactor?.let { "Frühe Schätzung nach beobachteter Bewölkung (DWD" + (obs?.station?.let { st -> ", " + st } ?: "") + ": " + Calc.fmt0(obs?.pct ?: 0.0) + " %, Modell: " + Calc.fmt0(modelCloud ?: 0.0) + " %). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: ("Modell " + selName + ". " + (spread(d0) ?: "") + " „Bisher“ aus dem Wetter berechnet, nicht gemessen."), nowKw = nowKw, sunTotal = adjDay(d0).sunH, sunRest = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) })
 
                 fun scaleHours(f0: Forecast): Forecast {
                     val ratio = f0.days.associate { d -> d.date to (if (d.kwh > 0.0) adjDay(d).kwh / d.kwh else 1.0) }
