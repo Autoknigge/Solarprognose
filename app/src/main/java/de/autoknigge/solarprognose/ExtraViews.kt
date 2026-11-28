@@ -1103,7 +1103,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 fontSize = 12.sp, color = LocalInk.current
             )
         } else {
-            Text("Nach rechts wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hellere Fläche: Tag. Hellblau: Regen, rote Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
+            Text("Nach links wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hellere Fläche: Tag. Hellblau: Regen, rote Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wolken klar", fontSize = 11.sp, color = LocalMuted.current)
