@@ -1208,19 +1208,23 @@ fun ChargeCard(plan: Extras.ChargePlan) {
 @Composable
 fun TrendArrow(trend: Int) {
     val col = Color(0xFF00569D)
-    Canvas(Modifier.padding(start = 3.dp).size(22.dp)) {
+    val gold = Color(0xFFE8B923)
+    Canvas(Modifier.offset(x = (-14).dp).size(22.dp)) {
         val c = center
         val len = size.width * 0.40f
         val ang = Math.toRadians(-trend * 45.0)
         val dx = Math.cos(ang).toFloat(); val dy = Math.sin(ang).toFloat()
         val tail = Offset(c.x - dx * len, c.y - dy * len)
         val tip = Offset(c.x + dx * len, c.y + dy * len)
-        val sw = 2.6.dp.toPx()
-        drawLine(col, tail, tip, strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val hl = len * 0.75f
-        for (side in listOf(-1.0, 1.0)) {
-            val a = ang + Math.PI + side * 0.6
-            drawLine(col, tip, Offset(tip.x + Math.cos(a).toFloat() * hl, tip.y + Math.sin(a).toFloat() * hl), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        fun arrow(color: Color, sw: Float) {
+            drawLine(color, tail, tip, strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            for (side in listOf(-1.0, 1.0)) {
+                val a = ang + Math.PI + side * 0.6
+                drawLine(color, tip, Offset(tip.x + Math.cos(a).toFloat() * hl, tip.y + Math.sin(a).toFloat() * hl), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
         }
+        arrow(gold, 4.4.dp.toPx())
+        arrow(col, 2.6.dp.toPx())
     }
 }
