@@ -217,15 +217,15 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
 }
 
 @Composable
-fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?, chargeAdvice: Pair<String, String>? = null) {
+fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?, chargeAdvice: Triple<String, String, String>? = null) {
     SectionCard(title = "") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CompactStat("Prognose morgen", Calc.fmt1(total), "kWh")
             if (firstKwh != null) CompactStat("Erste kWh um", firstKwh, "Uhr", TodayOrange)
             if (sunTotal != null) CompactStat("Sonne", Calc.fmt1(sunTotal), "h", GoldSoft)
-            if (chargeAdvice != null) CompactStat("E-Auto laden", chargeAdvice.first, "Uhr", GoldSoft)
+            if (chargeAdvice != null) CompactStat("E-Auto laden", chargeAdvice.first, chargeAdvice.second, GoldSoft)
         }
-        if (chargeAdvice != null) Text("E-Auto laden: " + chargeAdvice.second, fontSize = 11.sp, color = Muted, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
+        if (chargeAdvice != null) Text("E-Auto laden: " + chargeAdvice.third, fontSize = 11.sp, color = Muted, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         Text(
             "2 Stunden nach Sonnenuntergang: Prognose für morgen.",
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp

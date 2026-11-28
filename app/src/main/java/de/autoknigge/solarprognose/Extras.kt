@@ -84,46 +84,55 @@ object Extras {
     }
 
     /**
-     * Empfehlung zum E-Auto-Laden: Gibt die PV-Anlage morgen mindestens 30 kWh her, lädt man zur Mittagszeit (Zeitraum mit starker Erzeugung);
-     * sonst in den vier aufeinanderfolgenden Stunden der nächsten 24 Stunden mit den niedrigsten Börsenpreisen (nur als Hinweis auf ein Überangebot an Wind/Sonne, nicht als Tarifpreis).
-     * Ohne Preise bleibt die stärkste Zwei-Stunden-Phase der Anlage. Ergebnis: Zeitraum "11–15" und kurze Begründung.
+     * Empfehlung zum E-Auto-Laden (Zeitraum, Einheit, Begründung):
+     * 1. Gibt die eigene Anlage morgen mindestens 30 kWh her: zur Mittagszeit laden.
+     * 2. Sonst, wenn die Börsenpreise ein Überangebot an Wind/Sonne zeigen (günstigste vier Stunden unter 10 ct): dann laden. Die Preise sind nur ein Hinweis auf das Angebot im Netz, kein Tarifpreis.
+     * 3. Sonst (schlechter Tag, Strom knapp): ist übermorgen mehr Sonne zu erwarten, empfiehlt die App, auf übermorgen auszuweichen.
+     * 4. Sonst die günstigste Zeit bzw. die stärkste Phase der Anlage, mit Hinweis, nur bei Bedarf zu laden.
      */
-    fun chargeAdvice(pvKwh: Double, hs: List<Hour>, prices: List<PriceHour>?, nowSec: Long): Pair<String, String>? {
+    fun chargeAdvice(pvKwh: Double, hs: List<Hour>, nextKwh: Double?, nextHs: List<Hour>?, prices: List<PriceHour>?, nowSec: Long): Triple<String, String, String>? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
-        if (pvKwh >= 30.0 && hs.isNotEmpty()) {
-            val mx = hs.maxOf { it.power }
-            val pk = hs.indexOfFirst { it.power == mx }
-            if (mx > 0.0) {
-                var a = pk; var b = pk
-                while (a > 0 && hs[a - 1].power >= 0.6 * mx) a--
-                while (b < hs.size - 1 && hs[b + 1].power >= 0.6 * mx) b++
-                return fmt(hs[a].hour - 1, hs[b].hour) to "Sonne: Anlage liefert morgen über 30 kWh"
-            }
+        fun sunWindow(h: List<Hour>): String? {
+            if (h.isEmpty()) return null
+            val mx = h.maxOf { it.power }
+            if (mx <= 0.0) return null
+            val pk = h.indexOfFirst { it.power == mx }
+            var a = pk; var b = pk
+            while (a > 0 && h[a - 1].power >= 0.6 * mx) a--
+            while (b < h.size - 1 && h[b + 1].power >= 0.6 * mx) b++
+            return fmt(h[a].hour - 1, h[b].hour)
         }
+        if (pvKwh >= 30.0) sunWindow(hs)?.let { return Triple(it, "Uhr", "Sonne: Anlage liefert morgen über 30 kWh") }
+        // günstigste vier Stunden nach Börsenpreis
+        var cheap: String? = null
+        var cheapVal = Double.MAX_VALUE
         val pr = prices?.filter { it.start + 3600 > nowSec && it.start < nowSec + 24 * 3600 }?.sortedBy { it.start }
         if (pr != null && pr.size >= 6) {
             val n = 4
-            var bi = -1; var bv = Double.MAX_VALUE
+            var bi = -1
             for (i in 0..pr.size - n) {
                 var ok = true
                 for (k in 1 until n) if (pr[i + k].start - pr[i + k - 1].start != 3600L) ok = false
                 if (!ok) continue
                 val v = (0 until n).sumOf { pr[i + it].ct } / n
-                if (v < bv) { bv = v; bi = i }
+                if (v < cheapVal) { cheapVal = v; bi = i }
             }
             if (bi >= 0) {
-                val z = berlin
-                val h0 = java.time.Instant.ofEpochSecond(pr[bi].start).atZone(z).hour
-                val h1 = java.time.Instant.ofEpochSecond(pr[bi + n - 1].start).atZone(z).hour + 1
-                val why = if (bv <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet" else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
-                return fmt(h0, h1 % 24) to why
+                val h0 = java.time.Instant.ofEpochSecond(pr[bi].start).atZone(berlin).hour
+                val h1 = java.time.Instant.ofEpochSecond(pr[bi + n - 1].start).atZone(berlin).hour + 1
+                cheap = fmt(h0, h1 % 24)
             }
         }
-        if (hs.size >= 2) {
-            var bi = -1; var bv = 0.0
-            for (i in 0 until hs.size - 1) { val v = hs[i].power + hs[i + 1].power; if (v > bv) { bv = v; bi = i } }
-            if (bi >= 0) return fmt(hs[bi].hour - 1, hs[bi + 1].hour) to "Sonne: stärkste Phase der Anlage"
+        if (cheap != null && cheapVal < 10.0) {
+            val why = if (cheapVal <= 0.5) "Überangebot an Wind- und Solarstrom, das Netz wird kaum belastet" else "viel erneuerbarer Strom im Netz (niedrige Börsenpreise), das Netz wird kaum belastet"
+            return Triple(cheap, "Uhr", why)
         }
+        // schlechter Tag und knapper Strom: Ausweichen auf übermorgen, wenn dort die Anlage genug liefert
+        if (nextKwh != null && nextHs != null && nextKwh >= 30.0 && nextKwh > pvKwh * 1.3) {
+            sunWindow(nextHs)?.let { return Triple(it, "Uhr übermorgen", "Morgen wenig Sonne, Strom knapp. Besser übermorgen laden: Anlage liefert dann etwa " + String.format(java.util.Locale.GERMANY, "%.0f", nextKwh) + " kWh") }
+        }
+        if (cheap != null) return Triple(cheap, "Uhr", "Morgen wenig Sonne, Strom knapp: nur laden, wenn nötig (oder auf einen besseren Tag warten)")
+        sunWindow(hs)?.let { return Triple(it, "Uhr", "Morgen wenig Sonne: nur laden, wenn nötig (oder auf einen besseren Tag warten)") }
         return null
     }
 
