@@ -1144,7 +1144,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 Text(res.second, fontSize = 12.sp, color = ink.copy(alpha = 0.85f), lineHeight = 16.sp)
             }
         }
-        row("☀", "Wallbox zu Hause (eigene Solaranlage)", green, plan.solar)
+        row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar)
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink.copy(alpha = 0.9f), lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
