@@ -246,7 +246,26 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             }
         }
     }
-    if (caption != null) Text(caption, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F2), lineHeight = 11.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Start, modifier = Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-24).dp))
+    if (caption != null) {
+        val left = kind != BadgeKind.TANK
+        if (left) {
+            // zarter weißer Pfeil vom Symbol zum Beschriftungsanfang (ganz links)
+            Canvas(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp).size(width = 75.dp, height = 9.dp)) {
+                val w = Color(0xCCFFFFFF)
+                val tail = Offset(size.width * 0.92f, 0f)
+                val tip = Offset(size.width * 0.16f, size.height - 1.5.dp.toPx())
+                drawLine(w, tail, tip, strokeWidth = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val ang = Math.atan2((tip.y - tail.y).toDouble(), (tip.x - tail.x).toDouble())
+                for (d in listOf(0.5, -0.5)) {
+                    val a = ang + Math.PI + d
+                    drawLine(w, tip, Offset(tip.x + (Math.cos(a) * 4.dp.toPx()).toFloat(), tip.y + (Math.sin(a) * 4.dp.toPx()).toFloat()), strokeWidth = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+        }
+        Text(caption, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F2), lineHeight = 11.sp, maxLines = 1, softWrap = false,
+            textAlign = if (left) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = if (left) Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp) else Modifier)
+    }
     }
 }
 
