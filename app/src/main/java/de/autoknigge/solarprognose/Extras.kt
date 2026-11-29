@@ -94,7 +94,21 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false)
+
+    /** Bundesweite gesetzliche Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Himmelfahrt, Pfingstmontag, 3. Oktober, 25./26. Dezember). */
+    fun isHoliday(d: LocalDate): Boolean {
+        val y = d.year
+        val a = y % 19; val b = y / 100; val c = y % 100
+        val dd = b / 4; val e = b % 4; val f = (b + 8) / 25; val g = (b - f + 1) / 3
+        val h = (19 * a + b - dd - g + 15) % 30
+        val i = c / 4; val k = c % 4; val l = (32 + 2 * e + 2 * i - h - k) % 7
+        val m = (a + 11 * h + 22 * l) / 451
+        val easter = LocalDate.of(y, (h + l - 7 * m + 114) / 31, (h + l - 7 * m + 114) % 31 + 1)
+        if (d == easter.minusDays(2) || d == easter.plusDays(1) || d == easter.plusDays(39) || d == easter.plusDays(50)) return true
+        return (d.monthValue == 1 && d.dayOfMonth == 1) || (d.monthValue == 5 && d.dayOfMonth == 1) || (d.monthValue == 10 && d.dayOfMonth == 3) ||
+            (d.monthValue == 12 && (d.dayOfMonth == 25 || d.dayOfMonth == 26))
+    }
 
     fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
@@ -105,7 +119,8 @@ object Extras {
             0L -> "heute"; 1L -> "morgen"; 2L -> "übermorgen"
             else -> listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.dayOfWeek.value - 1]
         }
-        fun isWeekend(d: LocalDate) = d.dayOfWeek.value >= 6
+        fun isWeekend(d: LocalDate) = d.dayOfWeek.value >= 6 || isHoliday(d)
+        fun freeWord(d: LocalDate) = if (d.dayOfWeek.value >= 6) "Wochenende" else "Feiertag"
         // Für heute je nach Abstand des Beginns: jetzt / gleich / nachher / in Kürze, sonst Tag
         fun startLabel(d: LocalDate, startEpoch: Long): String {
             if (d != today) return label(d)
@@ -142,6 +157,7 @@ object Extras {
         var bestRen: Double? = null
         var bestSrc = "Wind- und Solarstrom"
         var bestNight = false
+        var bestEve = false
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
@@ -178,6 +194,8 @@ object Extras {
                 val blockRen = (0 until n).mapNotNull { renMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val blockPrice = (0 until n).mapNotNull { priceMap[hrs[bi + it]] }.let { if (it.isEmpty()) null else it.average() }
                 val wk = isWeekend(z0.toLocalDate())
+                val fw = freeWord(z0.toLocalDate())
+                val evening = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 17..19 } >= 2
                 val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
@@ -192,20 +210,21 @@ object Extras {
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
                     val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
-                    val why = if (wk && night) "$grid in der Wochenendnacht (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
-                        else if (wk) "$grid und Wochenende (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
+                    val why = if (wk && night) "$grid in der ${if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht"} (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
+                        else if (wk) "$grid und $fw (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (night && superSurplus) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang entlastet"
                         else if (night) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang kaum belastet"
                         else if (superSurplus) "$grid, das Netz wird durch deinen Ladevorgang entlastet"
                         else "$grid, das Netz wird durch deinen Ladevorgang nicht sonderlich belastet"
-                    return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night)
+                    return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night, fw, evening)
                 }
                 if (wk) {
-                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) "Wochenendnacht: Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false, night)
+                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) (if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "$fw: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false, night, fw, evening)
                 }
                 bestRen = blockRen
                 bestSrc = src
                 bestNight = night
+                bestEve = evening
                 best = win
             }
         }
@@ -213,7 +232,7 @@ object Extras {
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         val low = bestRen == null || bestRen < 45.0
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null, false, bestNight && best != null)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Windstärke nach Beaufort aus km/h. */

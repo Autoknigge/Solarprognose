@@ -1195,7 +1195,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 else if (r.contains("Wind- und Solarstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Wind- und Solarstrom."
                 else if (r.contains("Windstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Windstrom."
                 else if (r.contains("Solarstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Solarstrom."
-                else "$base, lade deshalb mit Netzstrom, denn am Wochenende braucht die Industrie weniger Strom."
+                else "$base, lade deshalb mit Netzstrom, denn am ${plan.freeDay.let { if (it == "Feiertag") "Feiertag" else "Wochenende" }} braucht die Industrie weniger Strom."
             }
             Column(Modifier.padding(top = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1208,6 +1208,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             }
         }
         row("⚡", "Netzstrom", blue, plan.grid)
+        if (plan.evening) Text("Hinweis: Zwischen 17 und 20 Uhr ist die Netzlast am höchsten, lade wenn möglich früher oder später.", fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
