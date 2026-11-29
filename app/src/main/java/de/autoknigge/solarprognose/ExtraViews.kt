@@ -1292,7 +1292,7 @@ fun WindInfoDialog(currentBft: Int, onClose: () -> Unit) {
         title = { Text("Windstärke (Beaufort)") },
         text = {
             Column {
-                Text("Die Windgeschwindigkeit gilt für deinen Standort zu Hause, berechnet für 100 m Höhe. Warum so hoch? Weil dort die Windräder arbeiten: Am Boden bremsen Häuser, Bäume und Hügel den Wind, auf Nabenhöhe weht er stärker und gleichmäßiger. Für die Stromerzeugung zählt deshalb der Wind da oben, und der ist meist ein bis zwei Stufen stärker als das, was du unten am Boden spürst.", fontSize = 12.sp)
+                Text("Nicht wundern: Die Windgeschwindigkeit wird für deinen Standort in 100 m Höhe berechnet, weil in dieser Höhe die Windräder arbeiten.", fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 BFT_TABLE.forEach { (b, kmh, name) ->
                     val cur = b == currentBft
@@ -1322,10 +1322,10 @@ fun SunInfoDialog(lat: Double, lon: Double, tz: String, onClose: () -> Unit) {
     val nextWord = if (next.monthValue == 12) "kürzesten" else "längsten"
     val headline = when {
         since == 0L && lastIsDec -> "Heute ist der kürzeste Tag des Jahres. Ab jetzt geht es bergauf!"
-        since == 0L -> "Heute ist der längste Tag des Jahres, die Sonne hat Hochsaison!"
-        lastIsDec && since <= 45 -> "Hurra, es geht bergauf, die Tage werden wieder länger!"
-        lastIsDec -> "Die Tage werden spürbar länger, der Frühling kommt."
-        since <= 60 -> "Im Moment werden die Tage zwar schon wieder kürzer, aber wir haben noch sehr lange Tage."
+        since == 0L -> "Heute ist der längste Tag des Jahres, deine PV hat Hochsaison!"
+        lastIsDec && since <= 45 -> "Hurra, es geht bergauf, die Tage werden spürbar länger!"
+        lastIsDec -> "Die Sonne scheint jeden Tag länger und bringt dir immer bessere PV-Erträge."
+        since <= 60 -> "Im Moment werden die Tage zwar schon wieder kürzer, aber die Erträge sind noch auf Hochtouren."
         days <= 45 -> "Bald geschafft, nur noch $days " + (if (days == 1L) "Tag" else "Tage") + " bis zum kürzesten Tag (" + fmt.format(next) + ")!"
         else -> "Die Tage werden kürzer, der Herbst ist da."
     }
