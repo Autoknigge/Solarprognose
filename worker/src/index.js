@@ -268,10 +268,11 @@ async function fcnow(url, env, ctx) {
   const missing = [];
   for (const t of types) {
     try {
-      // "current" ist für die Zeit ab jetzt oft leer (null): dann ersatzweise "intraday", zuletzt "day-ahead". Vorhandene Werte werden nicht überschrieben.
+      // Wie auf der Energy-Charts-Seite: die Day-Ahead-Prognose deckt den ganzen Tag ab; "current" ist für die Zeit ab jetzt oft leer und nur Ersatz.
+      // (Wenige Abrufe, weil Energy-Charts nur etwa 2 Anfragen pro Minute erlaubt.)
       const m = new Map();
       const nowSec = Date.now() / 1000;
-      for (const ft of ["current", "intraday", "day-ahead"]) {
+      for (const ft of ["day-ahead", "current"]) {
         const u = new URL("https://x/ec/public_power_forecast");
         u.searchParams.set("start", start);
         u.searchParams.set("end", endPlus);
@@ -329,7 +330,12 @@ async function warm(env) {
     jobs.push({ ...mk("cbpf", { start: s, end: e }), minAge: 360 });
   }
   for (const t of ["solar", "wind_onshore", "wind_offshore", "load"]) {
-    for (const [s, e] of days.slice(-1)) jobs.push({ ...mk("public_power_forecast", { start: s, end: e, production_type: t }), minAge: 1500 });
+    // Dieselben Abfragen wie /fcnow (Day-Ahead, Ende einen Tag später), damit die App sie aus dem Speicher bekommt
+    const fcDays = hour < 6 ? [[today, today], [yesterday, today]] : [[today, today]];
+    for (const [s, e] of fcDays) {
+      const e1 = new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 1500 });
+    }
   }
   jobs.push({ ...mk("ren_share_forecast", {}), minAge: 1500 });
   let first = true;

@@ -171,7 +171,8 @@ nK = upstreamCalls.length;
 const berlinHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false }).format(new Date()));
 const yest = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() - 86400000));
 const fcStart = berlinHour < 6 ? yest : today; // nachts holt der Hintergrundlauf die Prognose für gestern bis heute
-r = await call(`/ec/public_power_forecast?production_type=load&start=${fcStart}&end=${today}&forecast_type=day-ahead`, { "x-app-token": "geheim" }, envKv);
+const tomorrow = new Date(Date.parse(today + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+r = await call(`/ec/public_power_forecast?production_type=load&start=${fcStart}&end=${tomorrow}&ftype=day-ahead`, { "x-app-token": "geheim" }, envKv);
 assert.equal(r.status, 200);
 assert.equal(upstreamCalls.length, nK, "Antwort kommt aus dem dauerhaften Speicher");
 // zweiter Lauf sofort danach: alles frisch, keine neuen Abrufe
