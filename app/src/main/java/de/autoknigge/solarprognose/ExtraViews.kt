@@ -209,7 +209,7 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
             }
         }
         Text(
-            "Gleiche Anlage, die Einstrahlung jedes Modells auf die Prognose der App umgerechnet. Antippen wählt das Modell für Kacheln, Balken und Summen. Große Abstände heißen: die Wetterlage ist unsicher.",
+            "Die von verschiedenen Anbietern berechnete Einstrahlung wird auf die Prognose der App umgerechnet, wähle das bevorzugte Modell für deine Anwendung. Große Abstände bedeuten: Unsichere Wetterlage.",
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp
         )
         Text("* Was bedeuten ICON, ECMWF, GFS, Arpège?", fontSize = 12.sp, color = Gold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.padding(top = 6.dp).clickable { info = true })
