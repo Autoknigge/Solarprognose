@@ -753,8 +753,6 @@ object Extras {
             val e = m.floorEntry(ts) ?: return null
             return if (ts - e.key <= 3600L) e.value else null
         }
-        // Ohne Last-Prognose bliebe die Abendlast stehen und der Import würde falsch aufgefüllt: dann keine vorläufigen Punkte
-        if (loadFc.isEmpty()) return s
         val t2 = LongArray(n + add) { if (it < n) s.t[it] else lastT + 900L * (it - n + 1) }
         val v2 = HashMap<String, DoubleArray>()
         for ((k, arr) in s.v) {

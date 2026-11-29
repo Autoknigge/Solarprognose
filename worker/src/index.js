@@ -209,8 +209,10 @@ function ecPlan(endpoint, url) {
     const t = url.searchParams.get("production_type") || "";
     if (!EC_TYPES.has(t)) return { error: json({ error: "bad_type" }, 400) };
     q.set("production_type", t);
-    q.set("forecast_type", "current");
-    key += `/${t}`;
+    const ft = url.searchParams.get("ftype");
+    const fType = ft === "day-ahead" || ft === "intraday" ? ft : "current";
+    q.set("forecast_type", fType);
+    key += `/${t}/${fType}`;
     ttl = 1800; // Prognosereihen ändern sich höchstens stündlich
     live = false;
   }
@@ -264,17 +266,23 @@ async function fcnow(url, env, ctx) {
   const missing = [];
   for (const t of types) {
     try {
-      const u = new URL("https://x/ec/public_power_forecast");
-      u.searchParams.set("start", start);
-      u.searchParams.set("end", end);
-      u.searchParams.set("production_type", t);
-      const r = await ec("public_power_forecast", u, env, ctx);
-      if (!r.ok) { missing.push(t); continue; }
-      const o = await r.json();
-      const ts = o.unix_seconds || [];
-      const vs = o.forecast_values || o.data || [];
-      const m = new Map();
-      for (let i = 0; i < Math.min(ts.length, vs.length); i++) if (vs[i] !== null && vs[i] !== undefined) m.set(ts[i], vs[i]);
+      // Last gibt es oft nur als Day-Ahead-Prognose: erst "current", dann ersatzweise "day-ahead"
+      let m = new Map();
+      for (const ft of t === "load" ? ["current", "day-ahead"] : ["current"]) {
+        const u = new URL("https://x/ec/public_power_forecast");
+        u.searchParams.set("start", start);
+        u.searchParams.set("end", end);
+        u.searchParams.set("production_type", t);
+        u.searchParams.set("ftype", ft);
+        const r = await ec("public_power_forecast", u, env, ctx);
+        if (!r.ok) continue;
+        const o = await r.json();
+        const ts = o.unix_seconds || [];
+        const vs = o.forecast_values || o.data || [];
+        m = new Map();
+        for (let i = 0; i < Math.min(ts.length, vs.length); i++) if (vs[i] !== null && vs[i] !== undefined) m.set(ts[i], vs[i]);
+        if (m.size > 0) break;
+      }
       if (m.size === 0) missing.push(t); else series[t] = m;
     } catch (e) {
       missing.push(t);
