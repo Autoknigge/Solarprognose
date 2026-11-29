@@ -217,7 +217,7 @@ object Extras {
     }
 
     /** Stützpunkte für den deutschlandweiten Mittelwind (Lage, Gewicht ≈ Anteil an der installierten Windleistung, Onshore nach Bundesländern, dazu Nord- und Ostsee). */
-    val DE_WIND_NAMES = listOf("Niedersachsen", "Schleswig-Holstein", "Brandenburg", "Sachsen-Anhalt", "Nordrhein-Westfalen", "Mecklenburg-Vorpommern", "Rheinland-Pfalz/Hessen", "Bayern/Baden-Württemberg", "Nordsee (Offshore)", "Ostsee (Offshore)")
+    val DE_WIND_NAMES = listOf("NDS", "SH", "BB", "ST", "NRW", "MV", "RP/HE", "BY/BW", "Nordsee (Offshore)", "Ostsee (Offshore)")
     private val DE_WIND = listOf(
         Triple(52.8, 9.0, 0.20), Triple(54.2, 9.4, 0.11), Triple(52.5, 13.3, 0.11), Triple(51.9, 11.8, 0.10),
         Triple(51.6, 7.8, 0.11), Triple(53.7, 12.3, 0.06), Triple(50.2, 8.0, 0.09), Triple(48.9, 10.8, 0.06),
@@ -226,8 +226,9 @@ object Extras {
 
     /** Erklärtext zum Windtendenz-Pfeil mit den Gewichten der Stützpunkte. */
     fun windTrendExplain(): String =
-        "Tendenzpfeil: Windstärke in 100 m Höhe (Höhe der Windradnaben), gewichtet gemittelt über zehn Standorte in Deutschland, verglichen mit dem Mittel der Stunden +5 bis +7. Nur der Bereich 2 bis 7 Bft zählt (Windräder laufen ab 2–3 Bft an, ab etwa 7 Bft mit Volllast). Pfeil nach oben: mindestens 1,5 Bft mehr, schräg: 0,5 bis 1,5, waagrecht: kaum Änderung. Gewichtung nach grobem Anteil an der installierten Windleistung: " +
-            DE_WIND_NAMES.indices.joinToString(", ") { DE_WIND_NAMES[it] + " " + Math.round(DE_WIND[it].third * 100) + " %" } + "."
+        "Tendenzpfeil: Windstärke in 100 m Höhe, gewichtet & gemittelt.\nNur der effiziente Bereich 2 bis 7 Bft zählt. ↑: mind. 1,5 Bft mehr, ↗: 0,5 bis 1,5, →: kaum Änderung.\nGewichtung nach grobem Anteil an der installierten Windleistung: " +
+            DE_WIND_NAMES.indices.joinToString(", ") { DE_WIND_NAMES[it] + " " + Math.round(DE_WIND[it].third * 100) + " %" } +
+            ".\nNDS = Niedersachsen, SH = Schleswig-Holstein, BB = Brandenburg, ST = Sachsen-Anhalt, NRW = Nordrhein-Westfalen, MV = Mecklenburg-Vorpommern, RP = Rheinland-Pfalz, HE = Hessen, BY = Bayern, BW = Baden-Württemberg."
 
     /** Gewichteter Mittelwind in 100 m (km/h) über typische Windkraft-Standorte Deutschlands, stündlich: Unix-Sekunde -> km/h. */
     suspend fun loadDeWind(): Map<Long, Double>? = withContext(Dispatchers.IO) {
