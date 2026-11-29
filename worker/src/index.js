@@ -73,7 +73,7 @@ async function forecast(url, env, ctx) {
   tilt = Math.round(tilt);
   az = Math.round(az);
 
-  return cached(ctx, `https://cache.invalid/forecast/${lat}/${lon}/${tilt}/${az}`, FORECAST_TTL, () => {
+  return cached(ctx, `https://cache.invalid/forecast100/${lat}/${lon}/${tilt}/${az}`, FORECAST_TTL, () => {
     return upstream(
       openMeteo(
         env,

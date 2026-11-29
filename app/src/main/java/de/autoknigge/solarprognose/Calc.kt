@@ -30,8 +30,8 @@ object Calc {
             gust = if (h.has("wind_gusts_10m")) arr("wind_gusts_10m") else emptyList(),
             uv = if (h.has("uv_index")) arr("uv_index") else emptyList(),
             sunSec = if (h.has("sunshine_duration")) arr("sunshine_duration") else emptyList(),
-            wind = if (h.has("wind_speed_100m")) arr("wind_speed_100m") else emptyList(),
-            windDir = if (h.has("wind_direction_100m")) arr("wind_direction_100m") else emptyList()
+            wind = if (h.has("wind_speed_100m")) arr("wind_speed_100m") else if (h.has("wind_speed_10m")) arr("wind_speed_10m") else emptyList(),
+            windDir = if (h.has("wind_direction_100m")) arr("wind_direction_100m") else if (h.has("wind_direction_10m")) arr("wind_direction_10m") else emptyList()
         )
     }
 
