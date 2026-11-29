@@ -206,6 +206,12 @@ private fun pad2(n: Int) = String.format(Locale.US, "%02d", n)
 
 private fun hourInfo(f: Forecast, i: Int): String {
     val x = f.hours[i]
+    return Calc.weekday(x.date) + " " + Calc.dm(x.date) + ", " + pad2((x.hour + 23) % 24) + "–" + pad2(x.hour) + " Uhr\n" +
+        Calc.fmt0(x.power) + " W · " + Calc.fmt0(x.gti) + " W/m² · Wolken " + Calc.fmt0(x.cloud) + " % · " + Calc.fmt0(x.temp) + " °C"
+}
+
+private fun wxInfo(f: Forecast, i: Int): String {
+    val x = f.hours[i]
     return Calc.weekday(x.date) + " " + Calc.dm(x.date) + ", " + pad2((x.hour + 23) % 24) + "–" + pad2(x.hour) + " Uhr · Temperatur " + Calc.fmt0(x.temp) + " °C\n" +
         "Bewölkung " + Calc.fmt0(x.cloud) + " %" +
         (if (x.precip >= 0.1) " · Regen " + Calc.fmt1(x.precip) + " mm" else "")
