@@ -250,10 +250,11 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
         val left = kind != BadgeKind.TANK
         if (left) {
             // zarter weißer Pfeil vom Symbol zum Beschriftungsanfang (ganz links)
-            Canvas(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp).size(width = 75.dp, height = 9.dp)) {
+            Canvas(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp).size(width = 90.dp, height = 9.dp)) {
                 val w = Color(0xCCFFFFFF)
-                val tail = Offset(size.width * 0.92f, 0f)
-                val tip = Offset(size.width * 0.16f, size.height - 1.5.dp.toPx())
+                // Maße in dp ab Textanfang: Solar unter der Zahl in der Sonne bis über das „z“ von „derzeit“, Wind neben der Zahl bis über das „ll“ von „installierten“
+                val tail = if (kind == BadgeKind.SUN) Offset(69.dp.toPx(), -16.dp.toPx()) else Offset(82.dp.toPx(), -16.dp.toPx())
+                val tip = Offset((if (kind == BadgeKind.SUN) 36.5f else 40f).dp.toPx(), 6.dp.toPx())
                 drawLine(w, tail, tip, strokeWidth = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 val ang = Math.atan2((tip.y - tail.y).toDouble(), (tip.x - tail.x).toDouble())
                 for (d in listOf(0.5, -0.5)) {
