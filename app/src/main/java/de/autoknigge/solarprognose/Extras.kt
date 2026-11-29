@@ -709,6 +709,25 @@ object Extras {
         return forecastMap(type, days.first(), days.last(), if (type == "load") 2 else 3)
     }
 
+    /** Prognosepaket (Solar, Wind Land/See, Last) in einem Abruf über den Worker, auf gemeinsamem Zeitraster; null ohne Worker oder bei Fehler. */
+    private fun forecastPackage(days: List<LocalDate>): Map<String, java.util.TreeMap<Long, Double>>? {
+        if (!Api.hasProxy) return null
+        return try {
+            val o = JSONObject(Api.get(Api.proxy + "/fcnow?start=" + days.first() + "&end=" + days.last(), true))
+            val t = o.getJSONArray("t")
+            val out = HashMap<String, java.util.TreeMap<Long, Double>>()
+            for (key in listOf("solar", "wind_onshore", "wind_offshore", "load")) {
+                val a = o.optJSONArray(key) ?: continue
+                val m = java.util.TreeMap<Long, Double>()
+                for (i in 0 until minOf(t.length(), a.length())) if (!a.isNull(i)) m[t.getLong(i)] = a.getDouble(i)
+                if (m.isNotEmpty()) out[key] = m
+            }
+            out
+        } catch (ex: Exception) {
+            null
+        }
+    }
+
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
         val n = s.t.size
         if (n < 2) return s
@@ -720,11 +739,13 @@ object Extras {
         if (add < 1) return s
         val hourNow = java.time.ZonedDateTime.now(berlin).hour
         val solarNow = s.v["Solar"]?.get(n - 1) ?: 0.0
-        val solar = if (solarNow < 50.0 && (hourNow >= 17 || hourNow < 7)) java.util.TreeMap<Long, Double>() else forecastMapDays("solar", days)
-        val loadFc = forecastMapDays("load", days)
+        val pkg = forecastPackage(days)
+        fun fc(type: String) = pkg?.get(type) ?: forecastMapDays(type, days)
+        val solar = if (solarNow < 50.0 && (hourNow >= 17 || hourNow < 7)) java.util.TreeMap<Long, Double>() else fc("solar")
+        val loadFc = fc("load")
         // Wind nur, wenn beide Teile (Land und See) vorliegen; sonst fehlt ein großer Teil und die Reihe wäre falsch
         val wind = java.util.TreeMap<Long, Double>()
-        val windParts = listOf("wind_onshore", "wind_offshore").map { forecastMapDays(it, days) }
+        val windParts = listOf("wind_onshore", "wind_offshore").map { fc(it) }
         // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
         if (windParts.any { it.isEmpty() }) return s
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import

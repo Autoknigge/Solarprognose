@@ -254,6 +254,48 @@ async function ec(endpoint, url, env, ctx) {
   return res;
 }
 
+// Prognosepaket: Solar, Wind (Land, See) und Last in einem Abruf, auf ein gemeinsames Zeitraster gelegt (je Typ letzter Wert bis 1 h davor).
+async function fcnow(url, env, ctx) {
+  const start = url.searchParams.get("start") || "";
+  const end = url.searchParams.get("end") || start;
+  if (!DATE_RE.test(start) || !DATE_RE.test(end)) return json({ error: "bad_dates" }, 400);
+  const types = ["solar", "wind_onshore", "wind_offshore", "load"];
+  const series = {};
+  const missing = [];
+  for (const t of types) {
+    try {
+      const u = new URL("https://x/ec/public_power_forecast");
+      u.searchParams.set("start", start);
+      u.searchParams.set("end", end);
+      u.searchParams.set("production_type", t);
+      const r = await ec("public_power_forecast", u, env, ctx);
+      if (!r.ok) { missing.push(t); continue; }
+      const o = await r.json();
+      const ts = o.unix_seconds || [];
+      const vs = o.forecast_values || o.data || [];
+      const m = new Map();
+      for (let i = 0; i < Math.min(ts.length, vs.length); i++) if (vs[i] !== null && vs[i] !== undefined) m.set(ts[i], vs[i]);
+      if (m.size === 0) missing.push(t); else series[t] = m;
+    } catch (e) {
+      missing.push(t);
+    }
+  }
+  const all = new Set();
+  for (const t of Object.keys(series)) for (const k of series[t].keys()) all.add(k);
+  const grid = [...all].sort((a, b) => a - b);
+  const out = { t: grid, missing };
+  for (const t of types) {
+    if (!series[t]) continue;
+    const keys = [...series[t].keys()].sort((a, b) => a - b);
+    let j = -1;
+    out[t] = grid.map((g) => {
+      while (j + 1 < keys.length && keys[j + 1] <= g) j++;
+      return j >= 0 && g - keys[j] <= 3600 ? series[t].get(keys[j]) : null;
+    });
+  }
+  return new Response(JSON.stringify(out), { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=300" } });
+}
+
 // Hintergrundlauf (alle 5 Minuten): hält die Reihen der Tagesansicht frisch, mit Pausen wegen des Anfragelimits.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function warm(env) {
@@ -311,6 +353,7 @@ export default {
       return json({ error: "unauthorized" }, 401);
     }
     const url = new URL(request.url);
+    if (url.pathname === "/fcnow") return fcnow(url, env, ctx);
     if (url.pathname === "/forecast") return forecast(url, env, ctx);
     if (url.pathname === "/profile") return profile(url, env, ctx);
     if (url.pathname === "/search") return search(url, env, ctx);
