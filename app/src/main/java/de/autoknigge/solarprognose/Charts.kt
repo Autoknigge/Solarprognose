@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -555,20 +556,26 @@ fun WeatherChart(
     Canvas(
         modifier
             .fillMaxWidth()
+            .layout { measurable, c ->
+                // 8 dp über den linken Kartenrand hinaus, damit die Grafik mehr Platz bekommt
+                val extra = 8.dp.roundToPx()
+                val pl = measurable.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+                layout(c.maxWidth, pl.height) { pl.place(-extra, 0) }
+            }
             .height(230.dp)
             .pointerInput(n) {
-                detectTapGestures { off -> onSelect(indexAt(off.x, size.width.toFloat(), 40.dp.toPx(), 40.dp.toPx())) }
+                detectTapGestures { off -> onSelect(indexAt(off.x, size.width.toFloat(), 30.dp.toPx(), 34.dp.toPx())) }
             }
             .pointerInput(n) {
                 detectHorizontalDragGestures { change, _ ->
-                    onSelect(indexAt(change.position.x, size.width.toFloat(), 40.dp.toPx(), 40.dp.toPx()))
+                    onSelect(indexAt(change.position.x, size.width.toFloat(), 30.dp.toPx(), 34.dp.toPx()))
                 }
             }
     ) {
         val w = size.width
         val h = size.height
-        val ml = 40.dp.toPx()
-        val mr = 40.dp.toPx()
+        val ml = 30.dp.toPx()
+        val mr = 34.dp.toPx()
         val mt = 12.dp.toPx()
         val mb = (if (two) 46 else 42).dp.toPx()
         val iw = w - ml - mr

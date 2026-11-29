@@ -749,7 +749,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                     dayF.days.forEachIndexed { k, d ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text(dayName(k - dayF.todayIndex, d.date).let { if (k - dayF.todayIndex in -1..1 || k - dayF.todayIndex == -2) it else Calc.weekday(d.date) } + " " + Calc.dm(d.date), fontSize = 13.sp, color = Ink, fontWeight = if (k == dayF.todayIndex) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1.2f))
+                            Text((k - dayF.todayIndex).let { rel -> if (rel == 0) "Heute" else if (rel == -2 || rel == -1 || rel == 1) Calc.dm(d.date) else Calc.weekday(d.date) + " " + Calc.dm(d.date) }, fontSize = 13.sp, color = Ink, fontWeight = if (k == dayF.todayIndex) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1.2f))
                             Text(Calc.fmt1(d.kwh) + " kWh", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
                             Text(Calc.fmt1(d.peak / 1000.0) + " kW", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(0.95f))
                             Text(d.cloudAvg?.let { Calc.fmt0(it) + " %" } ?: "–", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(0.85f))
