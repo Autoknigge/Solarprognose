@@ -228,7 +228,7 @@ object Extras {
         try {
             val url = "https://api.open-meteo.com/v1/forecast?latitude=" + DE_WIND.joinToString(",") { it.first.toString() } +
                 "&longitude=" + DE_WIND.joinToString(",") { it.second.toString() } + "&hourly=wind_speed_100m&timeformat=unixtime&forecast_days=3"
-            val arr = org.json.JSONArray(Api.get(url))
+            val arr = org.json.JSONArray(Api.get(url, false))
             val sum = HashMap<Long, Double>(); val wsum = HashMap<Long, Double>()
             for (k in 0 until minOf(arr.length(), DE_WIND.size)) {
                 val h = arr.getJSONObject(k).getJSONObject("hourly")
