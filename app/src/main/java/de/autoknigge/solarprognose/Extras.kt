@@ -706,7 +706,7 @@ object Extras {
     private fun forecastMapDays(type: String, days: List<LocalDate>): java.util.TreeMap<Long, Double> {
         // Ein Aufruf über beide Tage (Energy-Charts begrenzt die Anfragen pro Minute)
         // Last-Prognose ist optional (ein Versuch): ohne sie wird die letzte Last fortgeschrieben und die Lücke steht im Import
-        return forecastMap(type, days.first(), days.last(), if (type == "load") 1 else 3)
+        return forecastMap(type, days.first(), days.last(), if (type == "load") 2 else 3)
     }
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
@@ -725,19 +725,29 @@ object Extras {
         // Wind nur, wenn beide Teile (Land und See) vorliegen; sonst fehlt ein großer Teil und die Reihe wäre falsch
         val wind = java.util.TreeMap<Long, Double>()
         val windParts = listOf("wind_onshore", "wind_offshore").map { forecastMapDays(it, days) }
-        if (windParts.all { it.isNotEmpty() }) for (p in windParts) for ((k, v) in p) wind[k] = (wind[k] ?: 0.0) + v
         // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
-        if (wind.isEmpty()) return s
+        if (windParts.any { it.isEmpty() }) return s
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import
         fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
             val e = m.floorEntry(ts) ?: return null
             return if (ts - e.key <= 3600L) e.value else null
         }
+        // Ohne Last-Prognose bliebe die Abendlast stehen und der Import würde falsch aufgefüllt: dann keine vorläufigen Punkte
+        if (loadFc.isEmpty()) return s
         val t2 = LongArray(n + add) { if (it < n) s.t[it] else lastT + 900L * (it - n + 1) }
         val v2 = HashMap<String, DoubleArray>()
         for ((k, arr) in s.v) {
             val na = DoubleArray(n + add) { if (it < n) arr[it] else arr[n - 1] }
-            val fc = when (k) { "Solar" -> solar; "Wind" -> wind; "Last" -> loadFc; else -> null }
+            if (k == "Wind") {
+                // Land und See je Zeitpunkt getrennt nachschlagen und addieren (verschiedene Zeitraster dürfen sich nicht überdecken)
+                for (i in n until n + add) {
+                    val a1 = at(windParts[0], t2[i]); val a2 = at(windParts[1], t2[i])
+                    if (a1 != null && a2 != null) na[i] = (a1 + a2).coerceAtLeast(0.0) else { return s }
+                }
+                v2[k] = na
+                continue
+            }
+            val fc = when (k) { "Solar" -> solar; "Last" -> loadFc; else -> null }
             if (fc != null && fc.isNotEmpty()) for (i in n until n + add) at(fc, t2[i])?.let { na[i] = it.coerceAtLeast(0.0) }
             v2[k] = na
         }
