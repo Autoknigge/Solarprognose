@@ -1188,7 +1188,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
         row("☀", "Solarstrom aus eigener Anlage", green, plan.solar
             ?: ("Deine Anlage liefert in den nächsten 3 Tagen kaum Überschuss zum Laden." to run {
                 val r = plan.grid?.second ?: ""
-                if (!plan.gridGood) "" else if (plan.night) "Lade trotzdem mit Netzstrom, denn nachts ist der Stromverbrauch am niedrigsten." else if (r.contains("Wind- und Solarstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Wind- und Solarstrom."
+                if (!plan.gridGood) "" else if (plan.night) "Lade bei Bedarf " + (plan.grid?.first?.substringBefore(" ")?.let { w -> if (w == "morgen" || w == "übermorgen") "$w Nacht" else if (w in listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")) "in der Nacht auf $w" else "heute Nacht" } ?: "nachts") + " mit Netzstrom, denn ab 23 Uhr ist die Netzlast am geringsten." else if (r.contains("Wind- und Solarstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Wind- und Solarstrom."
                 else if (r.contains("Windstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Windstrom."
                 else if (r.contains("Solarstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Solarstrom."
                 else "Lade trotzdem mit Netzstrom, denn am Wochenende braucht die Industrie weniger Strom."
