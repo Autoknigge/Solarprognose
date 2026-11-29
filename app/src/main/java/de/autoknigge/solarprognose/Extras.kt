@@ -582,7 +582,10 @@ object Extras {
         val cs = o.optJSONArray("countries") ?: return java.util.TreeMap()
         val m = java.util.TreeMap<Long, DoubleArray>()
         for (k in 0 until cs.length()) {
-            val d = cs.getJSONObject(k).optJSONArray("data") ?: continue
+            val co = cs.getJSONObject(k)
+            // Die Zeile "sum" ist schon der Gesamtsaldo aller Länder und darf nicht noch einmal mitgezählt werden (sonst doppelter Export)
+            if (co.optString("name").trim().equals("sum", ignoreCase = true)) continue
+            val d = co.optJSONArray("data") ?: continue
             for (i in 0 until minOf(t.length(), d.length())) {
                 if (d.isNull(i)) continue
                 val v = d.getDouble(i) * 1000.0
