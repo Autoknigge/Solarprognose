@@ -1094,18 +1094,24 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 val nc = drawContext.canvas.nativeCanvas
                 val h0 = hdrH.toPx() + rainH.toPx() + labH.toPx() + gap.toPx()
                 val hh = heatH.toPx()
+                fun windText(txt: String, x: Float, y: Float) {
+                    wpt.style = android.graphics.Paint.Style.STROKE; wpt.strokeWidth = 3.dp.toPx(); wpt.strokeJoin = android.graphics.Paint.Join.ROUND; wpt.color = 0xCC000000.toInt()
+                    nc.drawText(txt, x, y, wpt)
+                    wpt.style = android.graphics.Paint.Style.FILL; wpt.color = 0xFFFFE600.toInt()
+                    nc.drawText(txt, x, y, wpt)
+                }
                 for (b in 0..12 step 2) {
                     val y = h0 + hh - (b / 12f * hh)
-                    nc.drawText("$b", 4.dp.toPx(), y + 4.dp.toPx(), wpt)
+                    windText("$b", 4.dp.toPx(), y + 4.dp.toPx())
                 }
                 nc.save()
                 nc.rotate(90f, 28.dp.toPx(), h0 + hh / 2)
                 wpt.textAlign = android.graphics.Paint.Align.CENTER
-                nc.drawText("Wind (Bft)", 28.dp.toPx(), h0 + hh / 2 + 4.dp.toPx(), wpt)
+                windText("Wind (Bft)", 28.dp.toPx(), h0 + hh / 2 + 4.dp.toPx())
                 nc.restore()
             }
             if (tvAll.size > 3) Canvas(Modifier.size(width = 34.dp, height = totalH)) {
-                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF3D0008.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
+                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFC8102E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 val r0 = hdrH.toPx()
                 val rh = rainH.toPx()
