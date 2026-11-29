@@ -515,7 +515,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         val util = if (night) 0.0 else (prodGw / refGw * 100.0).coerceIn(0.0, 100.0)
                         val st = if (night) -1 else if (name == "Solar") badgeStep(util, listOf(12.0, 25.0, 50.0, 75.0, 90.0)) else badgeStep(util, listOf(7.0, 15.0, 27.0, 40.0, 55.0))
                         GaugeBadge(if (name == "Solar") BadgeKind.SUN else BadgeKind.WIND, (util / 100.0).toFloat(), st, if (night) "0" else Calc.fmt0(util) + "%", "vom Möglichen") { showCap = !showCap }
-                        if (name == "Wind" && windTrend != null) TrendArrow(windTrend)
+                        if (name == "Wind" && windTrend != null) TrendArrow(windTrend) { showCap = !showCap }
                     }
                     if (name == "Erdgas" && gas != null) {
                         Spacer(Modifier.width(8.dp))
@@ -543,7 +543,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 val capGw = if (name == "Wind") cap!!.windGw else cap!!.solarGw
                 val prodGw = avg(name) / 1000.0
                 Text(
-                    if (name == "Wind") Calc.fmt1(prodGw) + " GW = " + Calc.fmt1(prodGw / capGw * 100.0) + " % der installierten Leistung (" + Calc.fmt0(capGw) + " GW" + (if (cap!!.estimated) ", Richtwert" else "") + ")"
+                    if (name == "Wind") Calc.fmt1(prodGw) + " GW = " + Calc.fmt1(prodGw / capGw * 100.0) + " % der installierten Leistung (" + Calc.fmt0(capGw) + " GW" + (if (cap!!.estimated) ", Richtwert" else "") + ")" + (if (windTrend != null) "\n\n" + Extras.windTrendExplain() else "")
                     else Calc.fmt1(prodGw) + " GW im Verhältnis zum Optimum bei klarem Himmel zu dieser Uhr- und Jahreszeit (Installiert: " + Calc.fmt0(capGw) + " GW" + (if (cap!!.estimated) ", Richtwert" else "") + ").",
                     fontSize = 11.sp, color = LocalMuted.current, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
@@ -1200,10 +1200,10 @@ fun ChargeCard(plan: Extras.ChargePlan) {
 
 /** Tendenzpfeil: 2 hoch, 1 schräg hoch, 0 waagrecht, -1 schräg runter, -2 runter. */
 @Composable
-fun TrendArrow(trend: Int) {
+fun TrendArrow(trend: Int, onClick: () -> Unit = {}) {
     val col = Color(0xFF00569D)
     val gold = Color(0xFFE8B923)
-    Canvas(Modifier.offset(x = (-14).dp).size(22.dp)) {
+    Canvas(Modifier.offset(x = (-14).dp).size(22.dp).clickable { onClick() }) {
         val c = center
         val len = size.width * 0.40f
         val ang = Math.toRadians(-trend * 45.0)
