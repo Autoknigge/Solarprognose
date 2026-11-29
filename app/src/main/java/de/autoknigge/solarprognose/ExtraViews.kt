@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -910,7 +911,12 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             "Regen in " + (n / 24) + " Tagen insgesamt " + Calc.fmt1(rainTotal) + " mm",
             fontSize = 12.sp, color = LocalMuted.current
         )
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().layout { measurable, c ->
+            // über den Kartenrand hinaus verbreitern: je 10 dp links und rechts mehr Platz für die Grafik
+            val extra = 20.dp.roundToPx()
+            val pl = measurable.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+            layout(c.maxWidth, pl.height) { pl.place(-extra / 2, 0) }
+        }) {
             // feste Achsen links, mit gedrehtem Titel
             Canvas(Modifier.size(width = 44.dp, height = totalH)) {
                 val white = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF2A1800.toInt(); textSize = 12.sp.toPx(); textAlign = android.graphics.Paint.Align.RIGHT }
