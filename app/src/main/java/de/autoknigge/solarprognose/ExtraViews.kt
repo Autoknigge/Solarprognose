@@ -514,7 +514,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         val night = name == "Solar" && refGw < 0.5
                         val util = if (night) 0.0 else (prodGw / refGw * 100.0).coerceIn(0.0, 100.0)
                         val st = if (night) -1 else if (name == "Solar") badgeStep(util, listOf(12.0, 25.0, 50.0, 75.0, 90.0)) else badgeStep(util, listOf(7.0, 15.0, 27.0, 40.0, 55.0))
-                        GaugeBadge(if (name == "Solar") BadgeKind.SUN else BadgeKind.WIND, (util / 100.0).toFloat(), st, if (night) "0" else Calc.fmt0(util) + "%", "vom Möglichen") { showCap = !showCap }
+                        GaugeBadge(if (name == "Solar") BadgeKind.SUN else BadgeKind.WIND, (util / 100.0).toFloat(), st, if (night) "0" else Calc.fmt0(util) + "%", if (name == "Solar") "vom\nderzeit Möglichen" else "von der installierten\nLeistung") { showCap = !showCap }
                         if (name == "Wind" && windTrend != null) TrendArrow(windTrend) { showCap = !showCap }
                     }
                     if (name == "Erdgas" && gas != null) {

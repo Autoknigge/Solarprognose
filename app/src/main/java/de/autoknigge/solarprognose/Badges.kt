@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneOffset
@@ -244,7 +245,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             }
         }
     }
-    if (caption != null) Text(caption, fontSize = 7.sp, color = androidx.compose.ui.graphics.Color(0xFFB8B8B8), lineHeight = 8.sp, maxLines = 1)
+    if (caption != null) Text(caption, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F2), lineHeight = 10.sp, maxLines = 2, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally, unbounded = true))
     }
 }
 
