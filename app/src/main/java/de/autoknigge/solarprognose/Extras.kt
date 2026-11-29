@@ -193,7 +193,7 @@ object Extras {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
                     val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
                     val why = if (wk && night) "$grid in der Wochenendnacht (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
-                        else if (wk) "$grid und Wochenende (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang kaum belastet"
+                        else if (wk) "$grid und Wochenende (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (night && superSurplus) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang entlastet"
                         else if (night) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang kaum belastet"
                         else if (superSurplus) "$grid, das Netz wird durch deinen Ladevorgang entlastet"
