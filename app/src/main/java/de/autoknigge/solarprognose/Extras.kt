@@ -510,7 +510,7 @@ object Extras {
             for (i in 0..last) {
                 val ts = t.getLong(i)
                 val en = cbet.floorEntry(ts)
-                if (en != null && ts - en.key <= 3600L) {
+                if (en != null && ts - en.key <= 8 * 3600L) {
                     lastImp = if (swap) en.value[1] else en.value[0]
                     lastExp = if (swap) en.value[0] else en.value[1]
                     lastTs = ts
