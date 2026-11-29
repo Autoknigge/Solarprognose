@@ -268,9 +268,10 @@ async function fcnow(url, env, ctx) {
   const missing = [];
   for (const t of types) {
     try {
-      // Last gibt es oft nur als Day-Ahead-Prognose: erst "current", dann ersatzweise "day-ahead"
-      let m = new Map();
-      for (const ft of t === "load" ? ["current", "day-ahead"] : ["current"]) {
+      // "current" ist für die Zeit ab jetzt oft leer (null): dann ersatzweise "intraday", zuletzt "day-ahead". Vorhandene Werte werden nicht überschrieben.
+      const m = new Map();
+      const nowSec = Date.now() / 1000;
+      for (const ft of ["current", "intraday", "day-ahead"]) {
         const u = new URL("https://x/ec/public_power_forecast");
         u.searchParams.set("start", start);
         u.searchParams.set("end", endPlus);
@@ -281,9 +282,10 @@ async function fcnow(url, env, ctx) {
         const o = await r.json();
         const ts = o.unix_seconds || [];
         const vs = o.forecast_values || o.data || [];
-        m = new Map();
-        for (let i = 0; i < Math.min(ts.length, vs.length); i++) if (vs[i] !== null && vs[i] !== undefined) m.set(ts[i], vs[i]);
-        if (m.size > 0) break;
+        for (let i = 0; i < Math.min(ts.length, vs.length); i++) if (vs[i] !== null && vs[i] !== undefined && !m.has(ts[i])) m.set(ts[i], vs[i]);
+        let maxKey = 0;
+        for (const k of m.keys()) if (k > maxKey) maxKey = k;
+        if (maxKey >= nowSec + 3 * 3600) break;
       }
       if (m.size === 0) missing.push(t); else series[t] = m;
     } catch (e) {
