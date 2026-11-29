@@ -189,11 +189,13 @@ object Extras {
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
                     val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
-                    val why = (if (wk) "$grid und Wochenende (Industrie braucht weniger Strom)" else grid) + ", das Netz wird durch deinen Ladevorgang entlastet"
+                    val why = if (wk) "$grid und Wochenende (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang kaum belastet"
+                        else if (superSurplus) "$grid, das Netz wird durch deinen Ladevorgang entlastet"
+                        else "$grid, das Netz wird durch deinen Ladevorgang nicht sonderlich belastet"
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true)
                 }
                 if (wk) {
-                    return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nicht sonderlich belastet", null, false)
+                    return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nicht übermäßig belastet", null, false)
                 }
                 bestRen = blockRen
                 best = win
@@ -203,7 +205,7 @@ object Extras {
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         val low = bestRen == null || bestRen < 45.0
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird dabei nicht entlastet" else "Mäßiges Angebot an Wind- und Solarstrom: das Netz wird dabei nicht sonderlich belastet") }, if (low) tip else null)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang zusätzlich belastet" else "Mäßiges Angebot an Wind- und Solarstrom: das Netz wird dabei moderat belastet") }, if (low) tip else null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
