@@ -140,6 +140,7 @@ object Extras {
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
         var best: String? = null
         var bestRen: Double? = null
+        var bestSrc = "Wind- und Solarstrom"
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
@@ -198,6 +199,7 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nicht übermäßig belastet", null, false)
                 }
                 bestRen = blockRen
+                bestSrc = src
                 best = win
             }
         }
@@ -205,7 +207,7 @@ object Extras {
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         val low = bestRen == null || bestRen < 45.0
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang zusätzlich belastet" else "Mäßiges Angebot an Wind- und Solarstrom: das Netz wird dabei moderat belastet") }, if (low) tip else null)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei moderat belastet") }, if (low) tip else null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
