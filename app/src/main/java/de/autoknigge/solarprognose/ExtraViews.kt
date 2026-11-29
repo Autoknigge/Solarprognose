@@ -587,7 +587,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             bar("Import", "Import", true)
             bar("Export", "Export", true)
             Text(
-                "Quelle Import/Export: " + (series.tradeSrc.ifEmpty { "nur Saldo aus public_power" }) + (if (range == 1) " · Stundenmittel" else if (range == 2) " · Mittel je 2 Tage" else ""),
+                "Import/Export: " + (if (series.tradeSrc.startsWith("Handel")) "gehandelte Mengen (Fahrpläne), nicht der tatsächliche Stromfluss – oft höher als die echten Flüsse; die Flussdaten sind gerade nicht verfügbar" else if (series.tradeSrc.isEmpty()) "nur Saldo" else "tatsächlicher physikalischer Stromfluss") + (if (range == 1) " · Stundenmittel" else if (range == 2) " · Mittel je 2 Tage" else ""),
                 fontSize = 11.sp, color = if (series.tradeSrc.startsWith("Handel")) Color(0xFFF59E1B) else LocalMuted.current
             )
             val net = (avg("Import") - avg("Export")) / 1000.0
