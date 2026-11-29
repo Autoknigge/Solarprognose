@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -402,7 +404,7 @@ fun MonthChart(
     }
 }
 
-/** Börsenpreis je Stunde (ct/kWh) für heute und morgen. Günstig grün, teuer orange, die aktuelle Stunde mit Rahmen. */
+/** Börsenpreis je Stunde (ct/kWh): zwei Tage zurück bis so weit voraus wie veröffentlicht, seitlich wischbar, Start bei heute 0 Uhr. Günstig grün, teuer orange, aktuelle Stunde mit Rahmen. */
 @Composable
 fun PriceChart(
     prices: List<PriceHour>,
@@ -415,112 +417,110 @@ fun PriceChart(
     val paints = remember(density) { ChartPaints(with(density) { 10.sp.toPx() }, with(density) { 11.sp.toPx() }) }
     val zone = remember { ZoneId.of("Europe/Berlin") }
     val n = prices.size
-
-    fun indexAt(x: Float, width: Float, ml: Float, mr: Float): Int {
-        val band = (width - ml - mr) / n
-        return ((x - ml) / band).toInt().coerceIn(0, n - 1)
+    val colW = 10.dp
+    val chartH = 210.dp
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val today = LocalDate.now(zone)
+    val todayIdx = remember(prices.firstOrNull()?.start, n) {
+        val dayStart = today.atStartOfDay(zone).toEpochSecond()
+        prices.indexOfFirst { it.start >= dayStart }.coerceAtLeast(0)
     }
+    // Start immer bei „heute 0 Uhr“ (einmal je Datensatz, ohne bei jeder Aktualisierung zurückzuspringen)
+    androidx.compose.runtime.LaunchedEffect(prices.firstOrNull()?.start) {
+        scroll.scrollTo(with(density) { (colW * todayIdx).roundToPx() })
+    }
+    val vals = prices.map { it.ct }
+    val lo = vals.minOrNull() ?: 0.0
+    val hi = vals.maxOrNull() ?: 1.0
+    val maxV = maxOf(1.0, hi)
+    val minV = minOf(0.0, lo)
+    var step = 1.0
+    for (st in doubleArrayOf(1.0, 2.0, 5.0, 10.0, 20.0, 50.0)) {
+        step = st
+        if ((maxV - minV) / st <= 5) break
+    }
+    val top = Math.ceil(maxV / step) * step
+    val bot = Math.floor(minV / step) * step
+    val mt = 10.dp
+    val mb = 36.dp
 
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .pointerInput(n) {
-                detectTapGestures { off -> onSelect(indexAt(off.x, size.width.toFloat(), 34.dp.toPx(), 6.dp.toPx())) }
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth()) {
+        // feste Preisachse links
+        Canvas(Modifier.size(width = 34.dp, height = chartH)) {
+            val ih = size.height - mt.toPx() - mb.toPx()
+            val nc = drawContext.canvas.nativeCanvas
+            var g = bot
+            while (g <= top + 0.001) {
+                val y = mt.toPx() + ((top - g) / (top - bot) * ih).toFloat()
+                nc.drawText(Calc.fmt0(g), size.width - 5.dp.toPx(), y + 4.dp.toPx(), paints.tickRight)
+                g += step
             }
-            .pointerInput(n) {
-                detectHorizontalDragGestures { change, _ ->
-                    onSelect(indexAt(change.position.x, size.width.toFloat(), 34.dp.toPx(), 6.dp.toPx()))
+        }
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).horizontalScroll(scroll)) {
+            Canvas(
+                Modifier.size(width = colW * n, height = chartH)
+                    .pointerInput(n) {
+                        detectTapGestures { off -> onSelect((off.x / colW.toPx()).toInt().coerceIn(0, n - 1)) }
+                    }
+            ) {
+                val w = size.width
+                val h = size.height
+                val ih = h - mt.toPx() - mb.toPx()
+                val band = colW.toPx()
+                val bw = band * 0.8f
+                val gap = (band - bw) / 2
+                val base = h - mb.toPx()
+                val nativeCanvas = drawContext.canvas.nativeCanvas
+                fun yOf(v: Double): Float = mt.toPx() + ((top - v) / (top - bot) * ih).toFloat()
+                var g = bot
+                while (g <= top + 0.001) {
+                    drawLine(
+                        color = if (Math.abs(g) < 1e-9) AxisColor else GridColor,
+                        start = Offset(0f, yOf(g)), end = Offset(w, yOf(g)), strokeWidth = 1.dp.toPx()
+                    )
+                    g += step
+                }
+                val span = maxOf(hi - lo, 0.001)
+                val zeroY = yOf(0.0)
+                prices.forEachIndexed { i, p ->
+                    val x = band * i + gap
+                    val y = yOf(p.ct)
+                    val t = ((p.ct - lo) / span).toFloat()
+                    val c0 = androidx.compose.ui.graphics.lerp(Color(0xFF6FCF97), TodayOrange, t)
+                    val c = if (selected == null || selected == i) c0 else c0.copy(alpha = 0.55f)
+                    val topY = minOf(y, zeroY)
+                    val hh = maxOf(Math.abs(zeroY - y), 1f)
+                    drawRect(color = c, topLeft = Offset(x, topY), size = Size(bw, hh))
+                    if (nowSec >= p.start && nowSec < p.start + 3600) {
+                        drawRect(color = Ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
+                    }
+                    val z = Instant.ofEpochSecond(p.start).atZone(zone)
+                    if (z.hour % 6 == 0) nativeCanvas.drawText(z.hour.toString(), x + bw / 2, base + 14.dp.toPx(), paints.tickCenter)
+                    if (z.hour == 0 && i > 0) {
+                        drawLine(
+                            color = AxisColor, start = Offset(x - gap, mt.toPx()), end = Offset(x - gap, base),
+                            strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
+                        )
+                    }
+                }
+                fun dateAt(i: Int): LocalDate = Instant.ofEpochSecond(prices[i].start).atZone(zone).toLocalDate()
+                var i = 0
+                while (i < n) {
+                    val d = dateAt(i)
+                    var j = i
+                    while (j < n && dateAt(j) == d) j++
+                    val cx = band * (i + j) / 2f
+                    val label = when (d) {
+                        today -> "Heute"
+                        today.plusDays(1) -> "Morgen"
+                        today.minusDays(1) -> "Gestern"
+                        today.minusDays(2) -> "Vorgestern"
+                        else -> Calc.weekday(d.toString()) + " " + Calc.dm(d.toString())
+                    }
+                    nativeCanvas.drawText(label, cx, base + 30.dp.toPx(), if (d == today) paints.dayToday else paints.day)
+                    i = j
                 }
             }
-    ) {
-        val w = size.width
-        val h = size.height
-        val ml = 34.dp.toPx()
-        val mr = 6.dp.toPx()
-        val mt = 10.dp.toPx()
-        val mb = 36.dp.toPx()
-        val iw = w - ml - mr
-        val ih = h - mt - mb
-        val band = iw / n
-        val bw = band * 0.8f
-        val gap = (band - bw) / 2
-        val nativeCanvas = drawContext.canvas.nativeCanvas
-
-        val vals = prices.map { it.ct }
-        val lo = vals.minOrNull() ?: 0.0
-        val hi = vals.maxOrNull() ?: 1.0
-        val maxV = maxOf(1.0, hi)
-        val minV = minOf(0.0, lo)
-        var step = 1.0
-        for (s in doubleArrayOf(1.0, 2.0, 5.0, 10.0, 20.0, 50.0)) {
-            step = s
-            if ((maxV - minV) / s <= 5) break
-        }
-        val top = Math.ceil(maxV / step) * step
-        val bot = Math.floor(minV / step) * step
-        fun yOf(v: Double): Float = mt + ((top - v) / (top - bot) * ih).toFloat()
-        val base = h - mb
-
-        var g = bot
-        while (g <= top + 0.001) {
-            drawLine(
-                color = if (Math.abs(g) < 1e-9) AxisColor else GridColor,
-                start = Offset(ml, yOf(g)),
-                end = Offset(w - mr, yOf(g)),
-                strokeWidth = 1.dp.toPx()
-            )
-            nativeCanvas.drawText(Calc.fmt0(g), ml - 5.dp.toPx(), yOf(g) + 4.dp.toPx(), paints.tickRight)
-            g += step
-        }
-
-        val span = maxOf(hi - lo, 0.001)
-        val zeroY = yOf(0.0)
-        prices.forEachIndexed { i, p ->
-            val x = ml + band * i + gap
-            val y = yOf(p.ct)
-            val t = ((p.ct - lo) / span).toFloat()
-            val c0 = androidx.compose.ui.graphics.lerp(Color(0xFF6FCF97), TodayOrange, t)
-            val c = if (selected == null || selected == i) c0 else c0.copy(alpha = 0.55f)
-            val topY = minOf(y, zeroY)
-            val hh = maxOf(Math.abs(zeroY - y), 1f)
-            drawRect(color = c, topLeft = Offset(x, topY), size = Size(bw, hh))
-            if (nowSec >= p.start && nowSec < p.start + 3600) {
-                drawRect(
-                    color = Ink,
-                    topLeft = Offset(x - 1f, topY - 1f),
-                    size = Size(bw + 2f, hh + 2f),
-                    style = Stroke(width = 1.5.dp.toPx())
-                )
-            }
-            val z = Instant.ofEpochSecond(p.start).atZone(zone)
-            if (z.hour % 6 == 0) nativeCanvas.drawText(z.hour.toString(), x + bw / 2, base + 14.dp.toPx(), paints.tickCenter)
-            if (z.hour == 0 && i > 0) {
-                drawLine(
-                    color = AxisColor,
-                    start = Offset(x - gap, mt),
-                    end = Offset(x - gap, base),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
-                )
-            }
-        }
-
-        val today = LocalDate.now(zone)
-        fun dateAt(i: Int): LocalDate = Instant.ofEpochSecond(prices[i].start).atZone(zone).toLocalDate()
-        var i = 0
-        while (i < n) {
-            val d = dateAt(i)
-            var j = i
-            while (j < n && dateAt(j) == d) j++
-            val cx = ml + band * (i + j) / 2f
-            val label = when (d) {
-                today -> "Heute"
-                today.plusDays(1) -> "Morgen"
-                else -> Calc.weekday(d.toString()) + " " + Calc.dm(d.toString())
-            }
-            nativeCanvas.drawText(label, cx, base + 30.dp.toPx(), if (d == today) paints.dayToday else paints.day)
-            i = j
         }
     }
 }

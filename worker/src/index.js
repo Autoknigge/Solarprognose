@@ -139,9 +139,9 @@ function berlinDate(offsetDays) {
 async function prices(url, ctx) {
   const bzn = url.searchParams.get("bzn") || "DE-LU";
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
-  const start = berlinDate(0);
+  const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices/${bzn}/${start}`, PRICES_TTL, () =>
+  return cached(ctx, `https://cache.invalid/prices2/${bzn}/${start}`, PRICES_TTL, () =>
     upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`)
   );
 }

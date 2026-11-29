@@ -436,15 +436,15 @@ object Extras {
     private fun pricesJson(): String {
         if (Api.hasProxy) return Api.get("${Api.proxy}/prices?bzn=DE-LU", true)
         val today = LocalDate.now(berlin)
-        return ecGet("https://api.energy-charts.info/price?bzn=DE-LU&start=$today&end=${today.plusDays(2)}")
+        return ecGet("https://api.energy-charts.info/price?bzn=DE-LU&start=${today.minusDays(2)}&end=${today.plusDays(2)}")
     }
 
-    /** Fasst Viertelstundenwerte zu Stundenmittel zusammen. EUR/MWh geteilt durch 10 ergibt ct/kWh. Nur ab heute 0 Uhr. */
+    /** Fasst Viertelstundenwerte zu Stundenmittel zusammen. EUR/MWh geteilt durch 10 ergibt ct/kWh. Ab vorgestern 0 Uhr. */
     fun parsePrices(json: String): List<PriceHour> {
         val o = JSONObject(json)
         val t = o.getJSONArray("unix_seconds")
         val pr = o.getJSONArray("price")
-        val dayStart = LocalDate.now(berlin).atStartOfDay(berlin).toEpochSecond()
+        val dayStart = LocalDate.now(berlin).minusDays(2).atStartOfDay(berlin).toEpochSecond()
         val sums = LinkedHashMap<Long, DoubleArray>()
         for (i in 0 until minOf(t.length(), pr.length())) {
             if (pr.isNull(i)) continue
