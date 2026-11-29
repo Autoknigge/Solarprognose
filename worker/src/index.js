@@ -73,13 +73,13 @@ async function forecast(url, env, ctx) {
   tilt = Math.round(tilt);
   az = Math.round(az);
 
-  return cached(ctx, `https://cache.invalid/forecast100/${lat}/${lon}/${tilt}/${az}`, FORECAST_TTL, () => {
+  return cached(ctx, `https://cache.invalid/forecast10m/${lat}/${lon}/${tilt}/${az}`, FORECAST_TTL, () => {
     return upstream(
       openMeteo(
         env,
         "api",
         `latitude=${lat}&longitude=${lon}` +
-          "&hourly=global_tilted_irradiance,temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_gusts_10m,wind_speed_100m,wind_direction_100m,uv_index,sunshine_duration" +
+          "&hourly=global_tilted_irradiance,temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m,uv_index,sunshine_duration" +
           `&tilt=${tilt}&azimuth=${az}&forecast_days=7&past_days=2&timezone=auto`
       )
     );

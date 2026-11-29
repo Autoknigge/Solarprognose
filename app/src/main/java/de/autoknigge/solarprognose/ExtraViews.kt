@@ -1292,7 +1292,7 @@ fun WindInfoDialog(currentBft: Int, onClose: () -> Unit) {
         title = { Text("Windstärke (Beaufort)") },
         text = {
             Column {
-                Text("Gemessen in 100 m Höhe (Höhe der Windradnaben) am Standort der Anlage, Böen in 10 m. Die Beaufort-Skala ist eigentlich für 10 m definiert, in 100 m weht es meist 1–2 Stufen stärker.", fontSize = 12.sp)
+                Text("Die hier angegebene Windgeschwindigkeit gilt für deinen Standort zu Hause, berechnet für 10 m Höhe über dem Boden.", fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 BFT_TABLE.forEach { (b, kmh, name) ->
                     val cur = b == currentBft
@@ -1311,13 +1311,24 @@ fun WindInfoDialog(currentBft: Int, onClose: () -> Unit) {
 fun SunInfoDialog(lat: Double, lon: Double, tz: String, onClose: () -> Unit) {
     val zone = try { java.time.ZoneId.of(tz) } catch (e: Exception) { java.time.ZoneId.systemDefault() }
     val today = java.time.LocalDate.now(zone)
-    fun solstice(m: Int, y: Int) = java.time.LocalDate.of(y, m, 21)
-    val dec = listOf(solstice(12, today.year - 1), solstice(12, today.year), solstice(12, today.year + 1)).first { !it.isBefore(today) }
-    val jun = listOf(solstice(6, today.year), solstice(6, today.year + 1)).first { !it.isBefore(today) }
-    val nextIsShortest = dec.isBefore(jun)
-    val target = if (nextIsShortest) dec else jun
-    val days = java.time.temporal.ChronoUnit.DAYS.between(today, target)
+    fun sol(m: Int, y: Int) = java.time.LocalDate.of(y, m, 21)
+    val all = listOf(sol(12, today.year - 1), sol(6, today.year), sol(12, today.year), sol(6, today.year + 1), sol(12, today.year + 1))
+    val last = all.last { !it.isAfter(today) }
+    val next = all.first { it.isAfter(today) }
+    val lastIsDec = last.monthValue == 12
+    val since = java.time.temporal.ChronoUnit.DAYS.between(last, today)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, next)
     val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    val nextWord = if (next.monthValue == 12) "kürzesten" else "längsten"
+    val headline = when {
+        since == 0L && lastIsDec -> "Heute ist der kürzeste Tag des Jahres. Ab jetzt geht es bergauf!"
+        since == 0L -> "Heute ist der längste Tag des Jahres, die Sonne hat Hochsaison!"
+        lastIsDec && since <= 45 -> "Hurra, es geht bergauf, die Tage werden wieder länger!"
+        lastIsDec -> "Die Tage werden spürbar länger, der Frühling kommt."
+        since <= 60 -> "Im Moment werden die Tage zwar schon wieder kürzer, aber wir haben noch sehr lange Tage."
+        days <= 45 -> "Bald geschafft, nur noch $days " + (if (days == 1L) "Tag" else "Tage") + " bis zum kürzesten Tag (" + fmt.format(next) + ")!"
+        else -> "Die Tage werden kürzer, der Herbst ist da."
+    }
     fun mins(d: java.time.LocalDate): Int? = Calc.sunTimes(lat, lon, tz, d)?.let { (a, b) ->
         val ra = a.split(":"); val rb = b.split(":")
         (rb[0].toInt() * 60 + rb[1].toInt()) - (ra[0].toInt() * 60 + ra[1].toInt())
@@ -1330,21 +1341,15 @@ fun SunInfoDialog(lat: Double, lon: Double, tz: String, onClose: () -> Unit) {
         title = { Text("Sonne und Tageslänge") },
         text = {
             Column {
-                Text(
-                    (if (days == 0L) "Heute ist " else "Noch $days " + (if (days == 1L) "Tag" else "Tage") + " bis ") + (if (nextIsShortest) "der kürzeste Tag" else "der längste Tag") + " (" + fmt.format(target) + ").",
-                    fontSize = 15.sp, fontWeight = FontWeight.Bold
-                )
+                Text(headline, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    if (nextIsShortest) "Die Tage werden noch kürzer, danach nimmt die Sonnenscheindauer wieder zu." else "Die Tage werden noch länger, danach nimmt die Sonnenscheindauer wieder ab.",
-                    fontSize = 13.sp
-                )
+                Text("Noch $days " + (if (days == 1L) "Tag" else "Tage") + " bis zum $nextWord Tag (" + fmt.format(next) + ").", fontSize = 13.sp)
                 if (m0 != null) {
                     Spacer(Modifier.height(8.dp))
                     Text("Heute: " + (m0 / 60) + " h " + (m0 % 60) + " min zwischen Sonnenauf- und -untergang" + (diff?.let { ", morgen " + (if (it >= 0) "+" else "") + it + " min" } ?: "") + ".", fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Die Sonnenwenden fallen auf den 21. Juni und 21. Dezember (±1 Tag).", fontSize = 11.sp)
+                Text("Die Sonnenwenden fallen auf den 21. Juni und den 21. Dezember (±1 Tag).", fontSize = 11.sp)
             }
         }
     )
