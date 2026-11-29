@@ -540,14 +540,6 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     res
                 })
                 else if (rest != null) TodayCard(total = d0.kwh * fk, rest = rest, diag = diagText, stationLabel = obs?.station?.let { st -> st + (obs?.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") }, onStation = { stationDialog = true },satNote = satFactor?.let { "Korrigiert nach Satellitenmessung (Einstrahlung bisher " + Calc.fmt0(it * 100) + " % des Modells " + selName + "). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: obsFactor?.let { "Frühe Schätzung nach beobachteter Bewölkung (DWD" + (obs?.station?.let { st -> ", " + st } ?: "") + ": " + Calc.fmt0(obs?.pct ?: 0.0) + " %, Modell: " + Calc.fmt0(modelCloud ?: 0.0) + " %). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: ("Modell " + selName + ". " + (spread(d0) ?: "") + " „Bisher“ aus dem Wetter berechnet, nicht gemessen."), nowKw = nowKw, sunTotal = adjDay(d0).sunH, sunRest = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) })
-                run {
-                    val plan = Extras.chargePlan(
-                        forecast.days.take(5).map { dd -> Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjDay(dd).kwh, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size))) },
-                        vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value
-                    )
-                    if (plan != null) ChargeCard(plan)
-                }
-
                 fun scaleHours(f0: Forecast): Forecast {
                     val ratio = f0.days.associate { d -> d.date to (if (d.kwh > 0.0) adjDay(d).kwh / d.kwh else 1.0) }
                     val cm = modelsMap?.get("$selModel#cloud"); val tm = modelsMap?.get("$selModel#temp"); val rm = modelsMap?.get("$selModel#rain")
@@ -589,15 +581,6 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     else -> 72
                 }
 
-                modelsMap?.let { mm ->
-                    val mt0 = dayList[0]
-                    val mt1 = dayList.getOrNull(1)
-                    ModelCard(
-                        Extras.COMPARE_MODELS.map { (id, nm) -> ModelRow(id, nm, cmp(mt0, id), cmp(mt1, id), mm["$id#sun"]?.get(mt0.date), mt1?.let { mm["$id#sun"]?.get(it.date) }) },
-                        Calc.weekday(mt0.date) + " " + Calc.dm(mt0.date), mt1?.let { Calc.weekday(it.date) + " " + Calc.dm(it.date) } ?: "",
-                        selModel
-                    ) { id -> selModel = id; ctxUi.getSharedPreferences("sp_ui", 0).edit().putString("model", id).apply() }
-                }
                 SectionCard(title = "Ertrag pro Tag (kWh)") {
                     val sd = selDay
                     Text(
@@ -607,6 +590,23 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     DailyChart(f = dayF, selected = sd, onSelect = { selDay = it })
                 }
 
+                run {
+                    val plan = Extras.chargePlan(
+                        forecast.days.take(5).map { dd -> Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjDay(dd).kwh, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size))) },
+                        vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value
+                    )
+                    if (plan != null) ChargeCard(plan)
+                }
+
+                modelsMap?.let { mm ->
+                    val mt0 = dayList[0]
+                    val mt1 = dayList.getOrNull(1)
+                    ModelCard(
+                        Extras.COMPARE_MODELS.map { (id, nm) -> ModelRow(id, nm, cmp(mt0, id), cmp(mt1, id), mm["$id#sun"]?.get(mt0.date), mt1?.let { mm["$id#sun"]?.get(it.date) }) },
+                        Calc.weekday(mt0.date) + " " + Calc.dm(mt0.date), mt1?.let { Calc.weekday(it.date) + " " + Calc.dm(it.date) } ?: "",
+                        selModel
+                    ) { id -> selModel = id; ctxUi.getSharedPreferences("sp_ui", 0).edit().putString("model", id).apply() }
+                }
                 SectionCard(
                     title = "Leistung pro Stunde (Watt)",
                     bg = TileToday,
