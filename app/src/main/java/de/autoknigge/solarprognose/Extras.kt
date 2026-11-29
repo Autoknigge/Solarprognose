@@ -516,7 +516,7 @@ object Extras {
                     lastTs = ts
                     raw["Import"]!![i] = lastImp
                     raw["Export"]!![i] = lastExp
-                } else if (lastTs >= 0 && ts - lastTs <= 4 * 3600L) {
+                } else if (lastTs >= 0 && ts - lastTs <= 8 * 3600L) {
                     raw["Import"]!![i] = lastImp
                     raw["Export"]!![i] = lastExp
                     carried = true
@@ -847,13 +847,15 @@ object Extras {
             val pj = ecGet("$base/public_power?country=de&start=$from&end=$to")
             // Physikalische Flüsse (cbpf) entsprechen der Bilanz; der Handelssaldo (cbet) weicht je Grenze deutlich ab und dient nur als Rückfall
             var src = "physikalisch"
+            // Die Flussdaten kommen deutlich später als die Erzeugung (kurz nach Mitternacht fehlt für heute noch alles): Vortag mit abfragen
+            val tFrom = if (from == to) from.minusDays(1) else from
             val trade = try {
-                cbetMap(ecGet("$base/cbpf?country=de&start=$from&end=$to")).takeIf { it.isNotEmpty() }
+                cbetMap(ecGet("$base/cbpf?country=de&start=$tFrom&end=$to")).takeIf { it.isNotEmpty() }
             } catch (e: Exception) {
                 null
             } ?: try {
                 src = "Handel (Rückfall)"
-                cbetMap(ecGet("$base/cbet?country=de&start=$from&end=$to"))
+                cbetMap(ecGet("$base/cbet?country=de&start=$tFrom&end=$to"))
             } catch (e: Exception) {
                 src = ""
                 null
