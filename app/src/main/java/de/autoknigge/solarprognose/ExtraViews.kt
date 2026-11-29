@@ -175,7 +175,7 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Vier große numerische Wettermodelle, auf deren Strahlungs- und Wetterdaten die Ertragsprognose beruht.", fontSize = 13.sp)
-                Text("ICON – Globales Modell des Deutschen Wetterdienstes (mit hochauflösenden Ablegern ICON-EU und ICON-D2). Wird mehrmals täglich gerechnet; in der App Grundlage der Umrechnung auf deine Anlage.", fontSize = 13.sp)
+                Text("ICON – Globales Modell des Deutschen Wetterdienstes (mit hochauflösenden Ablegern ICON-EU und ICON-D2). Wird mehrmals täglich gerechnet.", fontSize = 13.sp)
                 Text("ECMWF – Europäisches Zentrum für mittelfristige Wettervorhersage (Reading). Gilt oft als Referenz, besonders für 3 bis 10 Tage.", fontSize = 13.sp)
                 Text("GFS – Globales Modell der US-Wetterbehörde NOAA. Läuft viermal täglich, dient oft als Zweitmeinung.", fontSize = 13.sp)
                 Text("Arpège – Modell des französischen Wetterdienstes Météo-France, höher aufgelöst über Europa, vor allem für die nächsten Tage (bis etwa 4).", fontSize = 13.sp)
