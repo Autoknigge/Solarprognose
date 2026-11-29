@@ -181,7 +181,7 @@ object Extras {
                 val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
-                val night = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 22 || hh < 6 } >= (hi - lo + 1) * 0.7
+                val night = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 23 || hh < 6 } >= (hi - lo + 1) * 0.7
                 // Quelle nach Leistung im Fenster: Anteil Solar an Solar + Wind (Prognose); ohne Prognose nach Uhrzeit
                 val solSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.first[hrs[it]] ?: 0.0 }
                 val wndSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.second[hrs[it]] ?: 0.0 }
