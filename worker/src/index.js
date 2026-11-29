@@ -261,6 +261,8 @@ async function fcnow(url, env, ctx) {
   const start = url.searchParams.get("start") || "";
   const end = url.searchParams.get("end") || start;
   if (!DATE_RE.test(start) || !DATE_RE.test(end)) return json({ error: "bad_dates" }, 400);
+  // Energy-Charts liefert bis einschließlich 23:45 des Enddatums (Ende ist nicht inklusive bis zum Folgetag): einen Tag länger abfragen
+  const endPlus = new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
   const types = ["solar", "wind_onshore", "wind_offshore", "load"];
   const series = {};
   const missing = [];
@@ -271,7 +273,7 @@ async function fcnow(url, env, ctx) {
       for (const ft of t === "load" ? ["current", "day-ahead"] : ["current"]) {
         const u = new URL("https://x/ec/public_power_forecast");
         u.searchParams.set("start", start);
-        u.searchParams.set("end", end);
+        u.searchParams.set("end", endPlus);
         u.searchParams.set("production_type", t);
         u.searchParams.set("ftype", ft);
         const r = await ec("public_power_forecast", u, env, ctx);
