@@ -56,6 +56,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -298,7 +300,23 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 )
             }
             val hapticRefresh = androidx.compose.ui.platform.LocalHapticFeedback.current
-            IconButton(onClick = { hapticRefresh.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); vm.refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Aktualisieren", tint = Ink) }
+            val ctxR = androidx.compose.ui.platform.LocalContext.current
+            var refreshClicked by remember { mutableStateOf(false) }
+            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin").animateFloat(
+                0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "a"
+            )
+            LaunchedEffect(vm.loading) {
+                if (!vm.loading && refreshClicked) {
+                    refreshClicked = false
+                    android.widget.Toast.makeText(ctxR, if (vm.error != null) "Aktualisierung fehlgeschlagen" else "Aktualisiert", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            IconButton(onClick = {
+                hapticRefresh.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                refreshClicked = true
+                android.widget.Toast.makeText(ctxR, "Wird aktualisiert …", android.widget.Toast.LENGTH_SHORT).show()
+                vm.refresh()
+            }) { Icon(Icons.Filled.Refresh, contentDescription = "Aktualisieren", tint = if (vm.loading) Gold else Ink, modifier = Modifier.graphicsLayer { rotationZ = if (vm.loading) spin.value else 0f }) }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Einstellungen", tint = Ink) }
         }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -484,12 +502,31 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                 Text(Extras.codeText(curH), fontSize = 15.sp, color = Ink, modifier = Modifier.padding(bottom = 2.dp))
                                 Text("Wolken " + Calc.fmt0(curH.cloud) + " %", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 2.dp))
                             }
-                            Text(
-                                (uvNow?.let { "UV-Index " + Calc.fmt1(it) + " · " } ?: "") + (sunNow?.let { "Sonne ⬆️ " + it.first + "  ⬇️ " + it.second } ?: "") +
-                                    (if (curH.wind >= 0.0) " · Wind " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft" else "") +
-                                    (if (curH.gust >= 20.0) " · Böen " + Calc.fmt0(curH.gust) + " km/h" else ""),
-                                fontSize = 12.sp, color = Muted, lineHeight = 16.sp
+                            var showWindInfo by remember { mutableStateOf(false) }
+                            var showSunInfo by remember { mutableStateOf(false) }
+                            val lineTxt = androidx.compose.ui.text.buildAnnotatedString {
+                                val link = androidx.compose.ui.text.SpanStyle(color = Gold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+                                uvNow?.let { append("UV-Index " + Calc.fmt1(it) + " · ") }
+                                if (sunNow != null) {
+                                    pushStringAnnotation("info", "sun"); withStyle(link) { append("Sonne") }; pop()
+                                    append(" ⬆️ " + sunNow.first + "  ⬇️ " + sunNow.second)
+                                }
+                                if (curH.wind >= 0.0) {
+                                    append(" · ")
+                                    pushStringAnnotation("info", "wind"); withStyle(link) { append("Wind") }; pop()
+                                    append(" " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft")
+                                }
+                                if (curH.gust >= 20.0) append(" · Böen " + Calc.fmt0(curH.gust) + " km/h")
+                            }
+                            androidx.compose.foundation.text.ClickableText(
+                                text = lineTxt,
+                                style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = Muted, lineHeight = 16.sp),
+                                onClick = { off ->
+                                    lineTxt.getStringAnnotations("info", off, off).firstOrNull()?.let { a -> if (a.item == "wind") showWindInfo = true else showSunInfo = true }
+                                }
                             )
+                            if (showWindInfo) WindInfoDialog(if (curH.wind >= 0.0) Extras.bft(curH.wind) else -1) { showWindInfo = false }
+                            if (showSunInfo) SunInfoDialog(plant.lat, plant.lon, forecast.timezone) { showSunInfo = false }
                         }
                         WeatherIcon(Extras.kindOfHour(curH), Modifier.align(Alignment.CenterEnd))
                     }

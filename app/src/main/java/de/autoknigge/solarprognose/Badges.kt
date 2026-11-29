@@ -253,8 +253,8 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             Canvas(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp).size(width = 90.dp, height = 9.dp)) {
                 val w = Color(0xCCFFFFFF)
                 // Maße in dp ab Textanfang: Solar unter der Zahl in der Sonne bis über das „z“ von „derzeit“, Wind neben der Zahl bis über das „ll“ von „installierten“
-                val tail = if (kind == BadgeKind.SUN) Offset(66.dp.toPx(), -19.dp.toPx()) else Offset(55.dp.toPx(), -6.dp.toPx())
-                val tip = Offset((if (kind == BadgeKind.SUN) 36.5f else 40f).dp.toPx(), 6.dp.toPx())
+                val tail = if (kind == BadgeKind.SUN) Offset(72.dp.toPx(), -19.dp.toPx()) else Offset(74.dp.toPx(), -6.dp.toPx())
+                val tip = Offset((if (kind == BadgeKind.SUN) 42.5f else 59f).dp.toPx(), 6.dp.toPx())
                 drawLine(w, tail, tip, strokeWidth = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 val ang = Math.atan2((tip.y - tail.y).toDouble(), (tip.x - tail.x).toDouble())
                 for (d in listOf(0.5, -0.5)) {

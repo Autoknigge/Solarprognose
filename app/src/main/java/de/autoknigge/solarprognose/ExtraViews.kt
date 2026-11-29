@@ -1274,3 +1274,78 @@ fun PvIcon(modifier: Modifier = Modifier) {
         drawPath(panel, line, style = Stroke(width = h * 0.05f))
     }
 }
+
+
+/** Beaufort-Tabelle: Bft, km/h, Bezeichnung. */
+private val BFT_TABLE = listOf(
+    Triple(0, "unter 1", "Windstille"), Triple(1, "1–5", "leiser Zug"), Triple(2, "6–11", "leichte Brise"), Triple(3, "12–19", "schwache Brise"),
+    Triple(4, "20–28", "mäßige Brise"), Triple(5, "29–38", "frische Brise"), Triple(6, "39–49", "starker Wind"), Triple(7, "50–61", "steifer Wind"),
+    Triple(8, "62–74", "stürmischer Wind"), Triple(9, "75–88", "Sturm"), Triple(10, "89–102", "schwerer Sturm"), Triple(11, "103–117", "orkanartiger Sturm"),
+    Triple(12, "ab 118", "Orkan")
+)
+
+@Composable
+fun WindInfoDialog(currentBft: Int, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Schließen") } },
+        title = { Text("Windstärke (Beaufort)") },
+        text = {
+            Column {
+                Text("Gemessen in 100 m Höhe (Höhe der Windradnaben) am Standort der Anlage, Böen in 10 m. Die Beaufort-Skala ist eigentlich für 10 m definiert, in 100 m weht es meist 1–2 Stufen stärker.", fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                BFT_TABLE.forEach { (b, kmh, name) ->
+                    val cur = b == currentBft
+                    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+                        Text("$b", Modifier.width(28.dp), fontSize = 13.sp, fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal)
+                        Text("$kmh km/h", Modifier.width(96.dp), fontSize = 13.sp, fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal)
+                        Text(name + (if (cur) "  ◀ jetzt" else ""), fontSize = 13.sp, fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun SunInfoDialog(lat: Double, lon: Double, tz: String, onClose: () -> Unit) {
+    val zone = try { java.time.ZoneId.of(tz) } catch (e: Exception) { java.time.ZoneId.systemDefault() }
+    val today = java.time.LocalDate.now(zone)
+    fun solstice(m: Int, y: Int) = java.time.LocalDate.of(y, m, 21)
+    val dec = listOf(solstice(12, today.year - 1), solstice(12, today.year), solstice(12, today.year + 1)).first { !it.isBefore(today) }
+    val jun = listOf(solstice(6, today.year), solstice(6, today.year + 1)).first { !it.isBefore(today) }
+    val nextIsShortest = dec.isBefore(jun)
+    val target = if (nextIsShortest) dec else jun
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, target)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    fun mins(d: java.time.LocalDate): Int? = Calc.sunTimes(lat, lon, tz, d)?.let { (a, b) ->
+        val ra = a.split(":"); val rb = b.split(":")
+        (rb[0].toInt() * 60 + rb[1].toInt()) - (ra[0].toInt() * 60 + ra[1].toInt())
+    }
+    val m0 = mins(today); val m1 = mins(today.plusDays(1))
+    val diff = if (m0 != null && m1 != null) m1 - m0 else null
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Schließen") } },
+        title = { Text("Sonne und Tageslänge") },
+        text = {
+            Column {
+                Text(
+                    (if (days == 0L) "Heute ist " else "Noch $days " + (if (days == 1L) "Tag" else "Tage") + " bis ") + (if (nextIsShortest) "der kürzeste Tag" else "der längste Tag") + " (" + fmt.format(target) + ").",
+                    fontSize = 15.sp, fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (nextIsShortest) "Die Tage werden noch kürzer, danach nimmt die Sonnenscheindauer wieder zu." else "Die Tage werden noch länger, danach nimmt die Sonnenscheindauer wieder ab.",
+                    fontSize = 13.sp
+                )
+                if (m0 != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Heute: " + (m0 / 60) + " h " + (m0 % 60) + " min zwischen Sonnenauf- und -untergang" + (diff?.let { ", morgen " + (if (it >= 0) "+" else "") + it + " min" } ?: "") + ".", fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Die Sonnenwenden fallen auf den 21. Juni und 21. Dezember (±1 Tag).", fontSize = 11.sp)
+            }
+        }
+    )
+}
