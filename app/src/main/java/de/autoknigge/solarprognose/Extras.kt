@@ -128,7 +128,7 @@ object Extras {
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Anlage liefert " + label(d.date) + " über 30 kWh")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " über 30 kWh.")
             break
         }
 

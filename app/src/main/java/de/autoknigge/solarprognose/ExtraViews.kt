@@ -1185,14 +1185,28 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 if (res.second.isNotEmpty()) Text(res.second, fontSize = 14.sp, color = ink, lineHeight = 17.sp)
             }
         }
-        row("☀", "Solarstrom aus eigener Anlage", green, plan.solar
-            ?: ("Deine Anlage liefert in den nächsten 3 Tagen kaum Überschuss zum Laden." to run {
+        run {
+            val sol = plan.solar
+            val sentence = if (sol != null) null else run {
                 val r = plan.grid?.second ?: ""
-                if (!plan.gridGood) "" else if (plan.night) "Lade bei Bedarf " + (plan.grid?.first?.substringBefore(" ")?.let { w -> if (w == "morgen" || w == "übermorgen") "$w Nacht" else if (w in listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")) "in der Nacht auf $w" else "heute Nacht" } ?: "nachts") + " mit Netzstrom, denn ab 23 Uhr ist die Netzlast am geringsten." else if (r.contains("Wind- und Solarstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Wind- und Solarstrom."
-                else if (r.contains("Windstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Windstrom."
-                else if (r.contains("Solarstrom")) "Lade trotzdem mit Netzstrom, es gibt viel Solarstrom."
-                else "Lade trotzdem mit Netzstrom, denn am Wochenende braucht die Industrie weniger Strom."
-            }))
+                val base = "Deine Solaranlage liefert in den nächsten 3 Tagen kaum Überschuss"
+                if (!plan.gridGood) "$base."
+                else if (plan.night) "$base, lade deshalb bei Bedarf " + (plan.grid?.first?.substringBefore(" ")?.let { w -> if (w == "morgen" || w == "übermorgen") "$w Nacht" else if (w in listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")) "in der Nacht auf $w" else "heute Nacht" } ?: "nachts") + " mit Netzstrom, denn ab 23 Uhr ist die Netzlast am geringsten."
+                else if (r.contains("Wind- und Solarstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Wind- und Solarstrom."
+                else if (r.contains("Windstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Windstrom."
+                else if (r.contains("Solarstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Solarstrom."
+                else "$base, lade deshalb mit Netzstrom, denn am Wochenende braucht die Industrie weniger Strom."
+            }
+            Column(Modifier.padding(top = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PvIcon(Modifier.size(width = 36.dp, height = 30.dp))
+                    Spacer(Modifier.width(8.dp))
+                    if (sol != null) Text(sol.first, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = ink)
+                    else Text(sentence ?: "", fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+                }
+                if (sol != null && sol.second.isNotEmpty()) Text(sol.second, fontSize = 14.sp, color = ink, lineHeight = 17.sp)
+            }
+        }
         row("⚡", "Netzstrom", blue, plan.grid)
         if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
     }
@@ -1221,5 +1235,35 @@ fun TrendArrow(trend: Int, onClick: () -> Unit = {}) {
         }
         arrow(gold, 4.4.dp.toPx())
         arrow(col, 2.6.dp.toPx())
+    }
+}
+
+
+/** Eigenes Symbol einer PV-Anlage: schräges Modul mit Zellen, Ständer und Sonne dahinter. */
+@Composable
+fun PvIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        // Sonne mit Strahlen hinter dem Modul
+        val sc = Offset(w * 0.72f, h * 0.26f); val sr = h * 0.17f
+        for (k in 0 until 10) {
+            val a = Math.toRadians(k * 36.0)
+            val d = Offset(Math.cos(a).toFloat(), Math.sin(a).toFloat())
+            drawLine(Color(0xFFFFB800), sc + d * (sr * 1.35f), sc + d * (sr * 1.95f), strokeWidth = h * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        drawCircle(Color(0xFFFFC21A), sr, sc)
+        // Ständer und Boden
+        drawRect(Color(0xFF1B3A73), Offset(w * 0.43f, h * 0.78f), Size(w * 0.14f, h * 0.15f))
+        drawRect(Color(0xFF2F7D32), Offset(w * 0.06f, h * 0.93f), Size(w * 0.88f, h * 0.06f))
+        // Modul (Parallelogramm)
+        val p1 = Offset(w * 0.20f, h * 0.36f); val p2 = Offset(w * 0.97f, h * 0.36f)
+        val p3 = Offset(w * 0.83f, h * 0.80f); val p4 = Offset(w * 0.04f, h * 0.80f)
+        val panel = Path().apply { moveTo(p1.x, p1.y); lineTo(p2.x, p2.y); lineTo(p3.x, p3.y); lineTo(p4.x, p4.y); close() }
+        drawPath(panel, Color(0xFF244E9E))
+        val line = Color(0xFFBFDDF2)
+        fun lerp(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        for (t in listOf(1f / 3f, 2f / 3f)) drawLine(line, lerp(p1, p2, t), lerp(p4, p3, t), strokeWidth = h * 0.035f)
+        drawLine(line, lerp(p1, p4, 0.5f), lerp(p2, p3, 0.5f), strokeWidth = h * 0.035f)
+        drawPath(panel, line, style = Stroke(width = h * 0.05f))
     }
 }
