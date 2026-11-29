@@ -460,7 +460,7 @@ object Extras {
     }
 
     fun cachedPrices(ctx: Context): List<PriceHour>? {
-        val json = prefs(ctx).getString("prices_json", null) ?: return null
+        val json = prefs(ctx).getString("prices2_json", null) ?: return null
         return try {
             parsePrices(json)
         } catch (e: Exception) {
@@ -470,12 +470,12 @@ object Extras {
 
     suspend fun loadPrices(ctx: Context): List<PriceHour> = withContext(Dispatchers.IO) {
         val sp = prefs(ctx)
-        if (System.currentTimeMillis() - sp.getLong("prices_ts", 0L) < PRICE_TTL_MS) {
+        if (System.currentTimeMillis() - sp.getLong("prices2_ts", 0L) < PRICE_TTL_MS) {
             cachedPrices(ctx)?.let { return@withContext it }
         }
         val json = pricesJson()
         val v = parsePrices(json)
-        sp.edit().putString("prices_json", json).putLong("prices_ts", System.currentTimeMillis()).apply()
+        sp.edit().putString("prices2_json", json).putLong("prices2_ts", System.currentTimeMillis()).apply()
         v
     }
 

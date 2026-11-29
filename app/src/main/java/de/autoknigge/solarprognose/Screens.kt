@@ -206,14 +206,8 @@ private fun pad2(n: Int) = String.format(Locale.US, "%02d", n)
 
 private fun hourInfo(f: Forecast, i: Int): String {
     val x = f.hours[i]
-    return Calc.weekday(x.date) + " " + Calc.dm(x.date) + ", " + pad2((x.hour + 23) % 24) + "–" + pad2(x.hour) + " Uhr\n" +
-        Calc.fmt0(x.power) + " W · " + Calc.fmt0(x.gti) + " W/m² · Wolken " + Calc.fmt0(x.cloud) + " % · " + Calc.fmt0(x.temp) + " °C"
-}
-
-private fun wxInfo(f: Forecast, i: Int): String {
-    val x = f.hours[i]
-    return Calc.weekday(x.date) + " " + Calc.dm(x.date) + ", " + pad2((x.hour + 23) % 24) + "–" + pad2(x.hour) + " Uhr\n" +
-        "Temperatur " + Calc.fmt0(x.temp) + " °C · Bewölkung " + Calc.fmt0(x.cloud) + " %" +
+    return Calc.weekday(x.date) + " " + Calc.dm(x.date) + ", " + pad2((x.hour + 23) % 24) + "–" + pad2(x.hour) + " Uhr · Temperatur " + Calc.fmt0(x.temp) + " °C\n" +
+        "Bewölkung " + Calc.fmt0(x.cloud) + " %" +
         (if (x.precip >= 0.1) " · Regen " + Calc.fmt1(x.precip) + " mm" else "")
 }
 
@@ -498,10 +492,12 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         Modifier.fillMaxWidth().clip(shapeJ).background(cardBrush(Panel2)).border(1.dp, Gold.copy(alpha = 0.55f), shapeJ).padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Column(Modifier.padding(end = 44.dp)) {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(Calc.fmt1(curH.temp) + " °C", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
-                                Text(Extras.codeText(curH), fontSize = 15.sp, color = Ink, modifier = Modifier.padding(bottom = 2.dp))
-                                Text("Wolken " + Calc.fmt0(curH.cloud) + " %", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 2.dp))
+                                Column {
+                                    Text("Wolken " + Calc.fmt0(curH.cloud) + " %", fontSize = 14.sp, color = Muted, lineHeight = 16.sp)
+                                    Text(Extras.codeText(curH), fontSize = 14.sp, color = Ink, lineHeight = 16.sp)
+                                }
                             }
                             var showWindInfo by remember { mutableStateOf(false) }
                             var showSunInfo by remember { mutableStateOf(false) }
@@ -513,11 +509,11 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                     append(" ⬆️ " + sunNow.first + "  ⬇️ " + sunNow.second)
                                 }
                                 if (curH.wind >= 0.0) {
-                                    append(" · ")
+                                    if (length > 0) append("\n")
                                     pushStringAnnotation("info", "wind"); withStyle(link) { append("Wind") }; pop()
                                     append(" " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft")
                                 }
-                                if (curH.gust >= 20.0) append(" · Böen " + Calc.fmt0(curH.gust) + " km/h")
+                                if (curH.gust >= 20.0) append((if (curH.wind >= 0.0) " · " else (if (length > 0) "\n" else "")) + "Böen " + Calc.fmt0(curH.gust) + " km/h")
                             }
                             androidx.compose.foundation.text.ClickableText(
                                 text = lineTxt,
