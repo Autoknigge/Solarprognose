@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1102,7 +1103,9 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     }
                 }
             }
-            if (hasWind) Canvas(Modifier.size(width = 30.dp, height = totalH)) {
+            // eine gemeinsame Achsenspalte rechts: Temperatur oben, Wind unten (verschiedene Höhen, daher passt beides in eine Spalte)
+            Box(Modifier.size(width = 36.dp, height = totalH)) {
+            if (hasWind) Canvas(Modifier.fillMaxSize()) {
                 val wpt = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF03321A.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 val h0 = hdrH.toPx() + rainH.toPx() + labH.toPx() + gap.toPx()
@@ -1123,7 +1126,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 windText("Wind (Bft)", 24.dp.toPx(), h0 + hh / 2 + 4.dp.toPx())
                 nc.restore()
             }
-            if (tvAll.size > 3) Canvas(Modifier.size(width = 30.dp, height = totalH)) {
+            if (tvAll.size > 3) Canvas(Modifier.fillMaxSize()) {
                 val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFC8102E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 fun tempText(txt: String, x: Float, y: Float) {
@@ -1147,6 +1150,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 tp.textAlign = android.graphics.Paint.Align.CENTER
                 tempText("Temperatur (°C)", 24.dp.toPx(), r0 + rh / 2 + 4.dp.toPx())
                 nc.restore()
+            }
             }
         }
         val s = sel
