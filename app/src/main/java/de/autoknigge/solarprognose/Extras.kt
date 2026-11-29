@@ -201,7 +201,7 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night)
                 }
                 if (wk) {
-                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) "Wochenendnacht: Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false)
+                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) "Wochenendnacht: Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false, night)
                 }
                 bestRen = blockRen
                 bestSrc = src
@@ -213,7 +213,7 @@ object Extras {
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         val low = bestRen == null || bestRen < 45.0
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null, false, bestNight && best != null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
