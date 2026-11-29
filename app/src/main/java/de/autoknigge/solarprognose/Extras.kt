@@ -899,8 +899,6 @@ object Extras {
         // Letzter Messwert von heute, oder (kurz nach Mitternacht, wenn die Daten hinterherhinken) von gestern: dann beide Tage der Prognose nutzen
         val lastDay = Instant.ofEpochSecond(s.t.last()).atZone(berlin).toLocalDate()
         if (lastDay != today && lastDay != today.minusDays(1)) return@withContext s
-        // In der ersten Stunde nach Mitternacht sind die Meldungen noch lückenhaft: dann keine Fortschreibung, nur der letzte vollständige Punkt
-        if (lastDay != today && java.time.ZonedDateTime.now(berlin).hour == 0) return@withContext s
         val days = if (lastDay == today) listOf(today) else listOf(today.minusDays(1), today)
         val e = try { extendToNow(s, days) } catch (ex: Exception) { s }
         if (e !== s) synchronized(mixCache) { mixCache[0] = System.currentTimeMillis() to e }
