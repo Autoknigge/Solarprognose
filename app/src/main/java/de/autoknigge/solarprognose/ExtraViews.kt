@@ -1292,7 +1292,7 @@ fun WindInfoDialog(currentBft: Int, onClose: () -> Unit) {
         title = { Text("Windstärke (Beaufort)") },
         text = {
             Column {
-                Text("Die hier angegebene Windgeschwindigkeit gilt für deinen Standort zu Hause, berechnet für 10 m Höhe über dem Boden.", fontSize = 12.sp)
+                Text("Die Windgeschwindigkeit gilt für deinen Standort zu Hause, berechnet für 100 m Höhe. Warum so hoch? Weil dort die Windräder arbeiten: Am Boden bremsen Häuser, Bäume und Hügel den Wind, auf Nabenhöhe weht er stärker und gleichmäßiger. Für die Stromerzeugung zählt deshalb der Wind da oben, und der ist meist ein bis zwei Stufen stärker als das, was du unten am Boden spürst.", fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 BFT_TABLE.forEach { (b, kmh, name) ->
                     val cur = b == currentBft
