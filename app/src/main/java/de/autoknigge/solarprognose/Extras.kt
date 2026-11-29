@@ -216,6 +216,44 @@ object Extras {
         return when { d >= 1.5 -> 2; d >= 0.5 -> 1; d <= -1.5 -> -2; d <= -0.5 -> -1; else -> 0 }
     }
 
+    /** Stützpunkte für den deutschlandweiten Mittelwind (Lage, Gewicht ≈ Anteil an der installierten Windleistung, Onshore nach Bundesländern, dazu Nord- und Ostsee). */
+    private val DE_WIND = listOf(
+        Triple(52.8, 9.0, 0.20), Triple(54.2, 9.4, 0.11), Triple(52.5, 13.3, 0.11), Triple(51.9, 11.8, 0.10),
+        Triple(51.6, 7.8, 0.11), Triple(53.7, 12.3, 0.06), Triple(50.2, 8.0, 0.09), Triple(48.9, 10.8, 0.06),
+        Triple(54.2, 6.5, 0.12), Triple(54.8, 13.0, 0.04)
+    )
+
+    /** Gewichteter Mittelwind in 100 m (km/h) über typische Windkraft-Standorte Deutschlands, stündlich: Unix-Sekunde -> km/h. */
+    suspend fun loadDeWind(): Map<Long, Double>? = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://api.open-meteo.com/v1/forecast?latitude=" + DE_WIND.joinToString(",") { it.first.toString() } +
+                "&longitude=" + DE_WIND.joinToString(",") { it.second.toString() } + "&hourly=wind_speed_100m&timeformat=unixtime&forecast_days=3"
+            val arr = org.json.JSONArray(Api.get(url))
+            val sum = HashMap<Long, Double>(); val wsum = HashMap<Long, Double>()
+            for (k in 0 until minOf(arr.length(), DE_WIND.size)) {
+                val h = arr.getJSONObject(k).getJSONObject("hourly")
+                val t = h.getJSONArray("time"); val w = h.getJSONArray("wind_speed_100m")
+                for (i in 0 until minOf(t.length(), w.length())) if (!w.isNull(i)) {
+                    val key = t.getLong(i)
+                    sum[key] = (sum[key] ?: 0.0) + w.getDouble(i) * DE_WIND[k].third
+                    wsum[key] = (wsum[key] ?: 0.0) + DE_WIND[k].third
+                }
+            }
+            sum.mapValues { it.value / wsum[it.key]!! }.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null }
+    }
+
+    /** Windtendenz aus dem Deutschland-Mittelwind (gleiche Regel wie windTrend). */
+    fun windTrendDe(w: Map<Long, Double>, nowSec: Long): Int? {
+        val base = nowSec / 3600 * 3600
+        val cur = w[base] ?: return null
+        val fut = (5..7).mapNotNull { w[base + it * 3600L]?.let { v -> bft(v).toDouble() } }
+        if (fut.isEmpty()) return null
+        fun eff(b: Double) = b.coerceIn(2.0, 7.0)
+        val d = eff(fut.average()) - eff(bft(cur).toDouble())
+        return when { d >= 1.5 -> 2; d >= 0.5 -> 1; d <= -1.5 -> -2; d <= -0.5 -> -1; else -> 0 }
+    }
+
     /** Himmelsrichtung, aus der der Wind weht. */
     fun windDirText(deg: Double): String = listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")[(((deg % 360.0 + 360.0) % 360.0 + 22.5) / 45.0).toInt() % 8]
 

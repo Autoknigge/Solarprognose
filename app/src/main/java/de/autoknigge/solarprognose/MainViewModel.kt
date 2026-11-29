@@ -53,6 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var profileFailed by mutableStateOf(false)
         private set
     var gas by mutableStateOf<Extras.GasStorage?>(null)
+    var deWind by mutableStateOf<Map<Long, Double>?>(null)
     var mixRange by mutableStateOf(0)
     var mixSeries by mutableStateOf<Map<Int, MixSeries>>(emptyMap())
     var mixFailed by mutableStateOf<Set<Int>>(emptySet())
@@ -140,6 +141,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 gas = Extras.loadGas() ?: gas
+                deWind = Extras.loadDeWind() ?: deWind
             } catch (e: Exception) {
             }
         }
