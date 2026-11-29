@@ -209,7 +209,7 @@ fun ModelCard(rows: List<ModelRow>, label0: String, label1: String, selected: St
             }
         }
         Text(
-            "Gleiche Anlage, die Einstrahlung jedes Modells auf die Prognose der App umgerechnet (ICON = Grundlage der Umrechnung). Antippen wählt das Modell für Kacheln, Balken und Summen. Große Abstände heißen: die Wetterlage ist unsicher.",
+            "Gleiche Anlage, die Einstrahlung jedes Modells auf die Prognose der App umgerechnet. Antippen wählt das Modell für Kacheln, Balken und Summen. Große Abstände heißen: die Wetterlage ist unsicher.",
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp
         )
         Text("* Was bedeuten ICON, ECMWF, GFS, Arpège?", fontSize = 12.sp, color = Gold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.padding(top = 6.dp).clickable { info = true })
@@ -611,7 +611,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 )
             }
         }
-        if (series.estFrom >= 0) Text("Vorläufig: ab " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).hour, Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).minute) + " Solar, Wind und Last aus der Energy-Charts-Prognose, übrige Werte vom letzten Messwert fortgeschrieben, die Lücke zur Last als Import (gelb).", fontSize = 10.5.sp, color = Color(0xFFE3B341), lineHeight = 14.sp)
+        if (series.estFrom >= 0) Text("Vorläufig: ab " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).hour, Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).minute) + " Solar, Wind und Last aus der Energy-Charts-Prognose, übrige Werte vom letzten Messwert fortgeschrieben.", fontSize = 10.5.sp, color = Color(0xFFE3B341), lineHeight = 14.sp)
         Text("*CO₂: Schätzung aus dem Erzeugungsmix mit festen Durchschnittswerten je Energieträger, ohne Import.", fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp)
         Text("Nettostromerzeugung: Anteile ohne Eigenerzeugung der Industrie. Quelle: Fraunhofer ISE, energy-charts.info (CC BY 4.0)", fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp)
     }
@@ -1167,7 +1167,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             .border(1.dp, gold, shape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text("Optimales Ladefenster E-Mobilität", fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold)
+        Text("Optimales Ladefenster E-Mobilität", fontSize = 16.sp, color = ink, fontWeight = FontWeight.Bold)
         @Composable
         fun row(icon: String, title: String, c: androidx.compose.ui.graphics.Color, res: Pair<String, String>?) {
             if (res == null) return
@@ -1179,13 +1179,13 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                         color = if (icon == "☀") androidx.compose.ui.graphics.Color(0xFFFFE600) else c,
                         style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color(0xFF5A3A00), androidx.compose.ui.geometry.Offset(1f, 1f), 3f))
                     )
-                    Text(" " + title, fontSize = 12.sp, color = c, fontWeight = FontWeight.Bold)
+                    Text(" " + title, fontSize = 14.sp, color = c, fontWeight = FontWeight.Bold)
                 }
-                Text(res.first, fontSize = if (res.first.endsWith("Uhr")) 24.sp else 14.sp, fontWeight = FontWeight.Bold, color = c)
-                if (res.second.isNotEmpty()) Text(res.second, fontSize = 12.sp, color = ink, lineHeight = 16.sp)
+                Text(res.first, fontSize = if (res.first.endsWith("Uhr")) 26.sp else 16.sp, fontWeight = FontWeight.Bold, color = c)
+                if (res.second.isNotEmpty()) Text(res.second, fontSize = 14.sp, color = ink, lineHeight = 17.sp)
             }
         }
-        row("☀", "Solarstrom aus der heimischen Anlage", green, plan.solar
+        row("☀", "Solarstrom aus eigener Anlage", green, plan.solar
             ?: ("Es wird in den nächsten 3 Tagen kein nennenswerter Solarüberschuss erwartet" to run {
                 val r = plan.grid?.second ?: ""
                 if (!plan.gridGood) "" else if (r.contains("Wind- und Solarstrom")) "Lade trotzdem aus dem Netz, weil ein Überangebot an Wind- und Solarstrom besteht."
@@ -1193,7 +1193,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 else "Lade trotzdem aus dem Netz: Wochenende, die Industrie braucht weniger Strom."
             }))
         row("⚡", "Netzstrom", blue, plan.grid)
-        if (plan.tip != null) Text(plan.tip, fontSize = 12.sp, color = ink, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
+        if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

@@ -205,7 +205,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             }
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
             val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 89f - f * 78f }) * s
-            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 21f else 26f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
+            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 23f else 28f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
             val ty = (if (kind == BadgeKind.WIND) 68f else 50f) * s
             drawIntoCanvas { cv ->
                 val nc = cv.nativeCanvas
