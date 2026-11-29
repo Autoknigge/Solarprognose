@@ -196,7 +196,7 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true)
                 }
                 if (wk) {
-                    return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nicht übermäßig belastet", null, false)
+                    return ChargePlan(solarRes, (win + " Uhr") to "Wochenende: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet", null, false)
                 }
                 bestRen = blockRen
                 bestSrc = src
@@ -207,7 +207,7 @@ object Extras {
         val tip = "Zurzeit wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         val low = bestRen == null || bestRen < 45.0
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei moderat belastet") }, if (low) tip else null)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (low) "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet") }, if (low) tip else null)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
