@@ -213,7 +213,7 @@ function ecPlan(endpoint, url) {
     const fType = ft === "day-ahead" || ft === "intraday" ? ft : "current";
     q.set("forecast_type", fType);
     key += `/${t}/${fType}`;
-    ttl = 1800; // Prognosereihen ändern sich höchstens stündlich
+    ttl = 1200; // Prognosereihen: alle 20 Minuten erneuern (KV-Schreibgrenze beachten)
     live = false;
   }
   return { key, ttl, live, upstream: `https://api.energy-charts.info/${endpoint}?${q.toString()}` };
@@ -334,7 +334,7 @@ async function warm(env) {
     const fcDays = hour < 6 ? [[today, today], [yesterday, today]] : [[today, today]];
     for (const [s, e] of fcDays) {
       const e1 = new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
-      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 1500 });
+      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 1140 });
     }
   }
   jobs.push({ ...mk("ren_share_forecast", {}), minAge: 1500 });
