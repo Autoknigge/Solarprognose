@@ -524,20 +524,7 @@ object Extras {
             }
             haveTrade = true
         }
-        // Bilanz: Erzeugung (Speicher netto) + Import - Export muss die Last decken. Fehlt etwas, wird der Import
-        // rechnerisch um die Lücke erhöht ("ImportBilanz" hält den ergänzten Anteil getrennt fest).
-        if (haveTrade) for (i in 0..last) {
-            val load = raw["Last"]!![i]
-            if (load < 1000.0) continue
-            var prod = 0.0
-            for (g in MIX_GROUPS) prod += raw[g]!![i]
-            prod -= raw["PumpLaden"]!![i] + raw["BattLaden"]!![i]
-            val gap = load - (prod + raw["Import"]!![i] - raw["Export"]!![i])
-            if (gap > 0.0) {
-                raw["Import"]!![i] += gap
-                raw["ImportBilanz"]!![i] = gap
-            }
-        }
+        // Import und Export bleiben so, wie sie gemeldet werden: keine rechnerische Auffüllung aus der Bilanz
         val len = last + 1
         val step = Math.ceil(len / maxPoints.toDouble()).toInt().coerceAtLeast(1)
         val cnt = (len + step - 1) / step
@@ -780,24 +767,7 @@ object Extras {
             if (fc != null && fc.isNotEmpty()) for (i in n until n + add) at(fc, t2[i])?.let { na[i] = it.coerceAtLeast(0.0) }
             v2[k] = na
         }
-        // Bilanz für die vorläufigen Punkte neu rechnen (nur mit Last aus der Prognose).
-        for (i in n until n + add) {
-            fun a(k: String) = v2[k]!![i]
-            val load = a("Last")
-            if (load < 1000.0) continue
-            val ren = listOf("Solar", "Wind", "Biomasse", "Wasserkraft", "Pumpspeicher", "Batterie", "Sonstige").sumOf { a(it) }
-            val baseImp = (a("Import") - a("ImportBilanz")).coerceAtLeast(0.0)
-            // Kohle und Erdgas bleiben fortgeschrieben; was zur Last fehlt, kommt als Import aus dem Ausland, ein Überschuss geht in den Export
-            val gap = load + a("PumpLaden") + a("BattLaden") - ren - a("Kohle") - a("Erdgas") - (baseImp - a("Export"))
-            if (gap > 0.0) {
-                v2["Import"]!![i] = baseImp + gap
-                v2["ImportBilanz"]!![i] = gap
-            } else {
-                v2["Import"]!![i] = baseImp
-                v2["ImportBilanz"]!![i] = 0.0
-                v2["Export"]!![i] = a("Export") - gap
-            }
-        }
+        // Import und Export der vorläufigen Punkte bleiben auf dem letzten gemeldeten Wert (keine Bilanzrechnung)
         // Anteile am Verbrauch auf den vorläufigen Zeitpunkt umrechnen: Last aus Prognose, sonst vom letzten Messwert abgeleitet
         var sShare = s.solarShare
         var rShare = s.renShare
