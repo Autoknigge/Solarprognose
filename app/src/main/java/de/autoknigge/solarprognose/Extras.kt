@@ -96,7 +96,7 @@ object Extras {
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
     class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false)
 
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): ChargePlan? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
         val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
@@ -179,7 +179,13 @@ object Extras {
                 val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
-                val src = if (windOnly) "Windstrom" else "Wind- und Solarstrom"
+                // Quelle nach Leistung im Fenster: Anteil Solar an Solar + Wind (Prognose); ohne Prognose nach Uhrzeit
+                val solSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.first[hrs[it]] ?: 0.0 }
+                val wndSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.second[hrs[it]] ?: 0.0 }
+                val src = if (sw != null && solSum + wndSum > 0.0) {
+                    val sf = solSum / (solSum + wndSum)
+                    if (sf < 0.15) "Windstrom" else if (sf > 0.85) "Solarstrom" else "Wind- und Solarstrom"
+                } else if (windOnly) "Windstrom" else "Wind- und Solarstrom"
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
                     val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
@@ -710,6 +716,26 @@ object Extras {
         } catch (e: Exception) {
             return null
         }
+    }
+
+    private var swCache: Pair<Long, Pair<Map<Long, Double>, Map<Long, Double>>>? = null
+
+    /** Prognose Solar und Wind (Land + See) in Deutschland für heute bis übermorgen: Stundenbeginn in Sekunden -> mittlere Leistung (Solar, Wind). */
+    suspend fun loadSolarWindForecast(): Pair<Map<Long, Double>, Map<Long, Double>>? = withContext(Dispatchers.IO) {
+        swCache?.let { if (System.currentTimeMillis() - it.first < 30L * 60 * 1000) return@withContext it.second }
+        try {
+            val d0 = java.time.LocalDate.now(berlin)
+            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: return@withContext null
+            fun hourly(vararg keys: String): Map<Long, Double> {
+                val sum = HashMap<Long, DoubleArray>()
+                for (k in keys) pkg[k]?.forEach { (t, v) -> val a = sum.getOrPut(t / 3600L * 3600L) { DoubleArray(2) }; a[0] += v; a[1] += 1.0 }
+                // Land und See werden je Viertelstunde addiert: Mittel über die Punkte beider Teile ergibt die Summe der Mittel
+                return sum.mapValues { it.value[0] / (it.value[1] / keys.size).coerceAtLeast(1.0) }
+            }
+            val sol = hourly("solar"); val wnd = hourly("wind_onshore", "wind_offshore")
+            if (sol.isEmpty() || wnd.isEmpty()) return@withContext null
+            (sol to wnd).also { swCache = System.currentTimeMillis() to it }
+        } catch (e: Exception) { null }
     }
 
     private var renFcCache: Pair<Long, List<Pair<Long, Double>>>? = null

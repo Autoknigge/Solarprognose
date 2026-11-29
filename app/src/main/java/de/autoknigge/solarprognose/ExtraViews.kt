@@ -1190,6 +1190,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
                 val r = plan.grid?.second ?: ""
                 if (!plan.gridGood) "" else if (r.contains("Wind- und Solarstrom")) "Besser laden mit Netzstrom: Im Netz gibt es viel Wind- und Solarstrom."
                 else if (r.contains("Windstrom")) "Besser laden mit Netzstrom: Im Netz gibt es viel Windstrom."
+                else if (r.contains("Solarstrom")) "Besser laden mit Netzstrom: Im Netz gibt es viel Solarstrom."
                 else "Besser laden mit Netzstrom: Am Wochenende braucht die Industrie weniger Strom."
             }))
         row("⚡", "Netzstrom", blue, plan.grid)
