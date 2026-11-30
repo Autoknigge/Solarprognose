@@ -835,9 +835,27 @@ object Extras {
         } catch (e: Exception) { null }
     }
 
+    /** Hochrechnung der Netzbetreiber (Netztransparenz, 15 Minuten) über den Worker: (Solar, Wind) als Sekunden -> MW; null ohne Worker/Zugang. */
+    private fun ntData(): Pair<java.util.TreeMap<Long, Double>, java.util.TreeMap<Long, Double>>? {
+        if (!Api.hasProxy) return null
+        return try {
+            val o = JSONObject(Api.get(Api.proxy + "/nt", true))
+            val t = o.getJSONArray("t")
+            fun rd(k: String): java.util.TreeMap<Long, Double> {
+                val a = o.optJSONArray(k) ?: return java.util.TreeMap()
+                val m = java.util.TreeMap<Long, Double>()
+                for (i in 0 until minOf(t.length(), a.length())) if (!a.isNull(i)) m[t.getLong(i)] = a.getDouble(i)
+                return m
+            }
+            Pair(rd("solar"), rd("wind"))
+        } catch (e: Exception) { null }
+    }
+
     /** Kurzdiagnose zur Fortschreibung (wird unter dem Strommix angezeigt, solange Fehler auftreten). */
     @Volatile var mixDiag: String = ""
     @Volatile var xbStat: String = ""
+    /** Bis wann Solar/Wind aus der Hochrechnung der Netzbetreiber stammen (Sekunden), 0 = nicht verwendet. */
+    @Volatile var ntUntil: Long = 0L
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
         val n = s.t.size
@@ -862,7 +880,11 @@ object Extras {
         val wind = java.util.TreeMap<Long, Double>()
         val windParts = listOf("wind_onshore", "wind_offshore").map { fc(it) }
         // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
-        if (windParts.any { it.isEmpty() }) { mixDiag += " · Windprognose fehlt, keine Fortschreibung"; return s }
+        val ntd = ntData()
+        val ntSolar = ntd?.first
+        val ntWind = ntd?.second?.takeIf { it.isNotEmpty() }
+        ntUntil = 0L
+        if (windParts.any { it.isEmpty() } && ntWind == null) { mixDiag += " · Windprognose fehlt, keine Fortschreibung"; return s }
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import
         fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
             val e = m.floorEntry(ts) ?: return null
@@ -875,6 +897,8 @@ object Extras {
             if (k == "Wind") {
                 // Land und See je Zeitpunkt getrennt nachschlagen und addieren (verschiedene Zeitraster dürfen sich nicht überdecken)
                 for (i in n until n + add) {
+                    val ne = ntWind?.floorEntry(t2[i])
+                    if (ne != null && t2[i] - ne.key <= 1800L) { na[i] = ne.value.coerceAtLeast(0.0); ntUntil = maxOf(ntUntil, t2[i]); continue }
                     val a1 = at(windParts[0], t2[i]); val a2 = at(windParts[1], t2[i])
                     if (a1 != null && a2 != null) na[i] = (a1 + a2).coerceAtLeast(0.0) else { mixDiag += " · Wind-Lücke bei " + java.time.Instant.ofEpochSecond(t2[i]).atZone(berlin).toLocalTime().toString().take(5); return s }
                 }
@@ -883,6 +907,11 @@ object Extras {
             }
             val fc = when (k) { "Solar" -> solar; "Last" -> loadFc; else -> null }
             if (fc != null && fc.isNotEmpty()) for (i in n until n + add) at(fc, t2[i])?.let { na[i] = it.coerceAtLeast(0.0) }
+            // Solar: Hochrechnung der Netzbetreiber geht vor, wenn vorhanden
+            if (k == "Solar" && ntSolar != null && ntSolar.isNotEmpty()) for (i in n until n + add) {
+                val e = ntSolar.floorEntry(t2[i]) ?: continue
+                if (t2[i] - e.key <= 1800L) na[i] = e.value.coerceAtLeast(0.0)
+            }
             v2[k] = na
         }
         // Import/Export der vorläufigen Punkte: die Flussmeldungen sind stets Stunden alt, deshalb Saldo aus der Bilanz (Last - Erzeugung + Speicher laden)

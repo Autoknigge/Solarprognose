@@ -506,10 +506,86 @@ async function xb(url, env, ctx) {
   return json({ plan, phys, stat: st ? xbStatSummary(st.text) : null });
 }
 
+// Netztransparenz (die vier Übertragungsnetzbetreiber): Hochrechnung der tatsächlichen Einspeisung von Solar und Wind, alle 15 Minuten.
+// Die Summe der vier Regelzonen (MW) je Viertelstunde; wird vorab gesammelt und mit /nt ausgeliefert.
+async function ntToken(env) {
+  const r = await fetch("https://identity.netztransparenz.de/users/connect/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "solarprognose-worker" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: env.NETZTRANSPARENZ_CLIENT_ID, client_secret: env.NETZTRANSPARENZ_CLIENT_SECRET }).toString(),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return j.access_token || null;
+}
+
+// CSV (Format 1): Datum;von;Zeitzone von;bis;Zeitzone bis;50Hertz (MW);Amprion (MW);TenneT TSO (MW);Transnet BW (MW) -> { sekunden: MW }
+function ntParse(csv) {
+  const out = new Map();
+  for (const line of csv.split(/\r?\n/)) {
+    const f = line.split(";");
+    const d = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec((f[0] || "").trim());
+    const h = /^(\d{1,2}):(\d{2})$/.exec((f[1] || "").trim());
+    if (!d || !h || f.length < 9) continue;
+    const tz = (f[2] || "").trim().toUpperCase();
+    const off = tz === "UTC" ? 0 : (tz === "CEST" || tz === "MESZ") ? 2 : 1;
+    const ms = Date.UTC(Number(d[3]), Number(d[2]) - 1, Number(d[1]), Number(h[1]) - off, Number(h[2]));
+    let sum = 0;
+    let ok = true;
+    for (let i = 5; i < 9; i++) {
+      const raw = (f[i] || "").trim();
+      const v = parseFloat(raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw);
+      if (Number.isNaN(v)) { ok = false; break; }
+      sum += v;
+    }
+    if (ok) out.set(ms / 1000, sum);
+  }
+  return out;
+}
+
+async function ntCompute(env) {
+  const tok = await ntToken(env);
+  if (!tok) return null;
+  const from = berlinDate(-1) + "T00:00:00";
+  const to = berlinDate(1) + "T00:00:00";
+  const get = async (kind) => {
+    const r = await fetch(`https://ds.netztransparenz.de/api/v1/data/hochrechnung/${kind}/${from}/${to}`, {
+      headers: { authorization: "Bearer " + tok, "user-agent": "solarprognose-worker" },
+    });
+    return r.ok ? ntParse(await r.text()) : new Map();
+  };
+  const [sol, wind] = await Promise.all([get("Solar"), get("Wind")]);
+  if (!sol.size && !wind.size) return null;
+  const ts = [...new Set([...sol.keys(), ...wind.keys()])].sort((a, b) => a - b);
+  return { t: ts, solar: ts.map((t) => (sol.has(t) ? sol.get(t) : null)), wind: ts.map((t) => (wind.has(t) ? wind.get(t) : null)) };
+}
+
+async function warmNt(env) {
+  if (!env.CACHE || !env.NETZTRANSPARENZ_CLIENT_ID || !env.NETZTRANSPARENZ_CLIENT_SECRET) return;
+  const old = await kvRead(env, "nt:hr");
+  if (old && Date.now() - old.t < 780 * 1000) return;
+  try {
+    const r = await ntCompute(env);
+    if (r) await kvWrite(env, "nt:hr", JSON.stringify(r));
+  } catch (e) {}
+}
+
+async function nt(url, env, ctx) {
+  if (!env.NETZTRANSPARENZ_CLIENT_ID || !env.NETZTRANSPARENZ_CLIENT_SECRET) return json({ error: "no_token" }, 503);
+  let kv = await kvRead(env, "nt:hr");
+  if (!kv || Date.now() - kv.t > 3600 * 1000) {
+    let r = null;
+    try { r = await ntCompute(env); } catch (e) {}
+    if (r) { ctx.waitUntil(kvWrite(env, "nt:hr", JSON.stringify(r))); return json(r); }
+    if (!kv) return json({ error: "nt_unavailable" }, 502);
+  }
+  return new Response(kv.text, { status: 200, headers: JSON_HEADERS });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
-    if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
+    if (event && event.cron === "4-59/10 * * * *") { await warmNt(env); await warmXb(env); }
     else await warm(env);
   },
   async fetch(request, env, ctx) {
@@ -524,6 +600,7 @@ export default {
     if (url.pathname === "/search") return search(url, env, ctx);
     if (url.pathname === "/yearly") return yearly(url, ctx);
     if (url.pathname === "/xb") return xb(url, env, ctx);
+    if (url.pathname === "/nt") return nt(url, env, ctx);
     if (url.pathname === "/prices") return prices(url, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });
