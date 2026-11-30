@@ -818,15 +818,19 @@ object Extras {
         }
     }
 
-    /** ENTSO-E-Austauschfahrpläne über den Worker: Stunde (Sekunden) -> [Import, Export] in MW; null ohne Worker/Token oder bei Fehler. */
-    private fun xbPlan(days: List<LocalDate>, phys: Boolean = false): java.util.TreeMap<Long, DoubleArray>? {
+    /** ENTSO-E über den Worker (ein Abruf, vorab gesammelt): Stunde (Sekunden) -> [Import, Export] in MW, als (Fahrplan, gemessen); null ohne Worker/Token. */
+    private fun xbData(): Pair<java.util.TreeMap<Long, DoubleArray>?, java.util.TreeMap<Long, DoubleArray>?>? {
         if (!Api.hasProxy) return null
         return try {
-            val o = JSONObject(Api.get(Api.proxy + "/xb?start=" + days.first() + "&end=" + days.last() + (if (phys) "&kind=phys" else ""), true))
-            val t = o.getJSONArray("t"); val im = o.getJSONArray("imp"); val ex = o.getJSONArray("exp")
-            val m = java.util.TreeMap<Long, DoubleArray>()
-            for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
-            m.takeIf { it.isNotEmpty() }
+            val o = JSONObject(Api.get(Api.proxy + "/xb", true))
+            fun rd(k: String): java.util.TreeMap<Long, DoubleArray>? {
+                val x = o.optJSONObject(k) ?: return null
+                val t = x.getJSONArray("t"); val im = x.getJSONArray("imp"); val ex = x.getJSONArray("exp")
+                val m = java.util.TreeMap<Long, DoubleArray>()
+                for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
+                return m.takeIf { it.isNotEmpty() }
+            }
+            Pair(rd("plan"), rd("phys"))
         } catch (e: Exception) { null }
     }
 
@@ -885,6 +889,11 @@ object Extras {
         run {
             val lastA = v2["Last"]
             val imp = v2["Import"]; val exp = v2["Export"]
+            if (lastA != null && imp != null && exp != null) {
+                val impB = v2["ImportBilanz"]
+            val xbd = xbData()
+            val plan = xbd?.first
+            val phys = xbd?.second
             if (lastA != null && imp != null && exp != null) {
                 val impB = v2["ImportBilanz"]
             // Beide Abrufe gleichzeitig: beim ersten Aufruf holt der Worker je 22 Antworten von ENTSO-E und braucht einige Sekunden

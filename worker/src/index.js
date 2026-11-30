@@ -415,38 +415,66 @@ async function xbFlow(env, from, to, ps, pe, phys) {
   }
 }
 
+// Rechnet Fahrpläne (phys=false) oder gemessene Flüsse (phys=true) für gestern bis morgen; liefert { t, imp, exp } oder null.
+async function xbCompute(env, phys) {
+  const ps = xbStamp(Date.parse(berlinDate(-1) + "T00:00:00Z") - 2 * 3600 * 1000);
+  const pe = xbStamp(Date.parse(berlinDate(0) + "T00:00:00Z") + 26 * 3600 * 1000);
+  const imp = new Map();
+  const exp = new Map();
+  const hc = new Map();
+  let good = 0;
+  const jobs = [];
+  for (const n of XB_NEIGHBORS) {
+    jobs.push(xbFlow(env, n, XB_DE, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { imp.set(h, (imp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
+    jobs.push(xbFlow(env, XB_DE, n, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { exp.set(h, (exp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
+  }
+  await Promise.all(jobs);
+  if (good < XB_NEIGHBORS.length * 2 * 0.7 || imp.size + exp.size === 0) return null;
+  // Jüngste Stunden sind bei den gemessenen Flüssen oft lückenhaft (erst einzelne Grenzen gemeldet): solche Stunden weglassen
+  const mx = Math.max(0, ...hc.values());
+  const hs = [...new Set([...imp.keys(), ...exp.keys()])].filter((h) => !phys || (hc.get(h) || 0) >= mx * 0.8).sort((a, b) => a - b);
+  if (!hs.length) return null;
+  return { t: hs, imp: hs.map((h) => imp.get(h) || 0), exp: hs.map((h) => exp.get(h) || 0) };
+}
+
+// Vorab-Lauf (eigener Cron): hält Fahrpläne und gemessene Flüsse im Speicher, die App bekommt sie mit einem einzigen Abruf.
+// Je Lauf höchstens eine der beiden Reihen (44 Abrufe in einem Lauf würden das Limit von 50 Unterabfragen sprengen).
+async function warmXb(env) {
+  if (!env.CACHE || !env.ENTSOE_TOKEN) return;
+  const plan = await kvRead(env, "xb:plan");
+  const phys = await kvRead(env, "xb:phys");
+  const planOld = !plan || Date.now() - plan.t > 3000 * 1000;
+  const physOld = !phys || Date.now() - phys.t > 480 * 1000;
+  // Fehlt der Fahrplan oder ist er alt, kommt er zuerst (selten); sonst die gemessenen Flüsse
+  if (planOld && (!plan || !physOld || Date.now() - phys.t < 1500 * 1000)) {
+    const r = await xbCompute(env, false);
+    if (r) await kvWrite(env, "xb:plan", JSON.stringify(r));
+  } else if (physOld) {
+    const r = await xbCompute(env, true);
+    if (r) await kvWrite(env, "xb:phys", JSON.stringify(r));
+  }
+}
+
 async function xb(url, env, ctx) {
   if (!env.ENTSOE_TOKEN) return json({ error: "no_token" }, 503);
-  const start = url.searchParams.get("start") || berlinDate(-1);
-  const end = url.searchParams.get("end") || berlinDate(1);
-  if (!DATE_RE.test(start) || !DATE_RE.test(end)) return json({ error: "bad_date" }, 400);
-  const phys = url.searchParams.get("kind") === "phys";
-  return cached(ctx, `https://cache.invalid/xb1/${phys ? "p" : "s"}/${start}/${end}`, phys ? 600 : XB_TTL, async () => {
-    const ps = xbStamp(Date.parse(start + "T00:00:00Z") - 2 * 3600 * 1000);
-    const pe = xbStamp(Date.parse(end + "T00:00:00Z") + 26 * 3600 * 1000);
-    const imp = new Map();
-    const exp = new Map();
-    const hc = new Map();
-    let good = 0;
-    const jobs = [];
-    for (const n of XB_NEIGHBORS) {
-      jobs.push(xbFlow(env, n, XB_DE, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { imp.set(h, (imp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
-      jobs.push(xbFlow(env, XB_DE, n, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { exp.set(h, (exp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
-    }
-    await Promise.all(jobs);
-    if (good < XB_NEIGHBORS.length * 2 * 0.7 || imp.size + exp.size === 0) return { error: json({ error: "entsoe_unavailable" }, 502) };
-    // Jüngste Stunden sind bei den gemessenen Flüssen oft lückenhaft (erst einzelne Grenzen gemeldet): solche Stunden weglassen
-    const mx = Math.max(0, ...hc.values());
-    const hs = [...new Set([...imp.keys(), ...exp.keys()])].filter((h) => !phys || (hc.get(h) || 0) >= mx * 0.8).sort((a, b) => a - b);
-    if (!hs.length) return { error: json({ error: "entsoe_unavailable" }, 502) };
-    return { text: JSON.stringify({ t: hs, imp: hs.map((h) => imp.get(h) || 0), exp: hs.map((h) => exp.get(h) || 0) }) };
-  });
+  // Aus dem Speicher; nur wenn dort nichts (oder viel zu Altes) liegt, einmalig direkt abrufen
+  async function get(key, phys, maxAgeS) {
+    const kv = await kvRead(env, key);
+    if (kv && Date.now() - kv.t < maxAgeS * 1000) return JSON.parse(kv.text);
+    const r = await xbCompute(env, phys);
+    if (r) ctx.waitUntil(kvWrite(env, key, JSON.stringify(r)));
+    return r || (kv ? JSON.parse(kv.text) : null);
+  }
+  const [plan, phys] = await Promise.all([get("xb:plan", false, 7200), get("xb:phys", true, 2400)]);
+  if (!plan && !phys) return json({ error: "entsoe_unavailable" }, 502);
+  return json({ plan, phys });
 }
 
 export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
-    await warm(env);
+    if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
+    else await warm(env);
   },
   async fetch(request, env, ctx) {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
