@@ -887,8 +887,12 @@ object Extras {
             val imp = v2["Import"]; val exp = v2["Export"]
             if (lastA != null && imp != null && exp != null) {
                 val impB = v2["ImportBilanz"]
-            val plan = xbPlan(days)
-            val phys = xbPlan(days, true)
+            // Beide Abrufe gleichzeitig: beim ersten Aufruf holt der Worker je 22 Antworten von ENTSO-E und braucht einige Sekunden
+            var plan: java.util.TreeMap<Long, DoubleArray>? = null
+            var phys: java.util.TreeMap<Long, DoubleArray>? = null
+            val th1 = Thread { plan = xbPlan(days) }
+            val th2 = Thread { phys = xbPlan(days, true) }
+            th1.start(); th2.start(); th1.join(); th2.join()
                 for (i in n until n + add) {
                     val ph = phys?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
                     if (ph != null) { imp[i] = ph.value[0]; exp[i] = ph.value[1]; impB?.set(i, 0.0); usedPhys = true; continue }
