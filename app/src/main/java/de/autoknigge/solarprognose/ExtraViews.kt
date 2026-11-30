@@ -527,7 +527,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    val zus = if (name == "Import") avg("ImportBilanz") else 0.0
+                    val zus = if (name == "Import") avg("ImportBilanz") else if (name == "Export") avg("ExportBilanz") else 0.0
                     val tot = avg(name)
                     if (zus > 1.0 && tot > 0.0) {
                         // Rechnerisch ergänzter Teil des Imports (Bilanzlücke) gelb
@@ -597,6 +597,12 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 (if (net >= 0) "Netto-Import (Import-Export) " else "Netto-Export (Export-Import) ") + Calc.fmt2(Math.abs(net)) + " GW",
                 fontSize = 12.sp, color = LocalMuted.current
             )
+            run {
+                val gi = avg("ImportBilanz") / 1000.0
+                val ge = avg("ExportBilanz") / 1000.0
+                if (gi >= 0.05) Text("Es fehlen rechnerisch " + Calc.fmt1(gi) + " GW in der Stromproduktion, die den Angaben zum Import zugerechnet werden (gelb).", fontSize = 11.sp, color = Color(0xFFE3B341))
+                else if (ge >= 0.05) Text("Es gibt einen rechnerischen Überschuss von " + Calc.fmt1(ge) + " GW in der Stromproduktion, der dem Export zugerechnet wird (gelb).", fontSize = 11.sp, color = Color(0xFFE3B341))
+            }
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }

@@ -511,7 +511,7 @@ object Extras {
         val types = o.getJSONArray("production_types")
         val n = t.length()
         if (n == 0) return null
-        val keys = MIX_GROUPS + listOf("Import", "Export", "Braunkohle", "Steinkohle", "PumpLaden", "BattLaden", "Last", "ImportBilanz")
+        val keys = MIX_GROUPS + listOf("Import", "Export", "Braunkohle", "Steinkohle", "PumpLaden", "BattLaden", "Last", "ImportBilanz", "ExportBilanz")
         val raw = keys.associateWith { DoubleArray(n) }
         var last = -1
         var haveTrade = false
@@ -896,11 +896,20 @@ object Extras {
             val phys = xbd?.second
             if (lastA != null && imp != null && exp != null) {
                 val impB = v2["ImportBilanz"]
+                val expB = v2["ExportBilanz"]
                 for (i in n until n + add) {
+                    // Bilanzlücke (Last + Speicher laden - Erzeugung - Netto-Import): rechnerisch dem Import (fehlende Produktion) oder dem Export (Überschuss) zugerechnet, gelb markiert
+                    fun withGap() {
+                        val l0 = at(loadFc, t2[i])?.takeIf { it > 1000.0 } ?: return
+                        var gen0 = 0.0
+                        for (g in MIX_GROUPS) gen0 += v2[g]?.get(i) ?: 0.0
+                        val gap = l0 - gen0 + (v2["PumpLaden"]?.get(i) ?: 0.0) + (v2["BattLaden"]?.get(i) ?: 0.0) - (imp[i] - exp[i])
+                        if (gap >= 0) { imp[i] += gap; impB?.set(i, gap); expB?.set(i, 0.0) } else { exp[i] += -gap; expB?.set(i, -gap); impB?.set(i, 0.0) }
+                    }
                     val ph = phys?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
-                    if (ph != null) { imp[i] = ph.value[0]; exp[i] = ph.value[1]; impB?.set(i, 0.0); usedPhys = true; continue }
+                    if (ph != null) { imp[i] = ph.value[0]; exp[i] = ph.value[1]; impB?.set(i, 0.0); expB?.set(i, 0.0); withGap(); usedPhys = true; continue }
                     val pe = plan?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
-                    if (pe != null) { imp[i] = pe.value[0]; exp[i] = pe.value[1]; impB?.set(i, 0.0); usedPlan = true; continue }
+                    if (pe != null) { imp[i] = pe.value[0]; exp[i] = pe.value[1]; impB?.set(i, 0.0); expB?.set(i, 0.0); withGap(); usedPlan = true; continue }
                     val ld = at(loadFc, t2[i]) ?: continue
                     if (ld < 1000.0) continue
                     var gen = 0.0
