@@ -889,10 +889,6 @@ object Extras {
         run {
             val lastA = v2["Last"]
             val imp = v2["Import"]; val exp = v2["Export"]
-            if (lastA != null && imp != null && exp != null) {
-                val impB = v2["ImportBilanz"]
-            val lastA = v2["Last"]
-            val imp = v2["Import"]; val exp = v2["Export"]
             val xbd = xbData()
             val plan = xbd?.first
             val phys = xbd?.second
