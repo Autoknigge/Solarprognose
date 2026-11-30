@@ -545,7 +545,7 @@ function ntParse(csv) {
 
 async function ntCompute(env) {
   const tok = await ntToken(env);
-  if (!tok) return null;
+  if (!tok) return { fail: "token" };
   const from = berlinDate(-1) + "T00:00:00";
   const to = berlinDate(1) + "T00:00:00";
   const get = async (kind) => {
@@ -555,7 +555,7 @@ async function ntCompute(env) {
     return r.ok ? ntParse(await r.text()) : new Map();
   };
   const [sol, wind] = await Promise.all([get("Solar"), get("Wind")]);
-  if (!sol.size && !wind.size) return null;
+  if (!sol.size && !wind.size) return { fail: "csv" };
   const ts = [...new Set([...sol.keys(), ...wind.keys()])].sort((a, b) => a - b);
   return { t: ts, solar: ts.map((t) => (sol.has(t) ? sol.get(t) : null)), wind: ts.map((t) => (wind.has(t) ? wind.get(t) : null)) };
 }
@@ -566,7 +566,7 @@ async function warmNt(env) {
   if (old && Date.now() - old.t < 780 * 1000) return;
   try {
     const r = await ntCompute(env);
-    if (r) await kvWrite(env, "nt:hr", JSON.stringify(r));
+    if (r && !r.fail) await kvWrite(env, "nt:hr", JSON.stringify(r));
   } catch (e) {}
 }
 
@@ -575,9 +575,9 @@ async function nt(url, env, ctx) {
   let kv = await kvRead(env, "nt:hr");
   if (!kv || Date.now() - kv.t > 3600 * 1000) {
     let r = null;
-    try { r = await ntCompute(env); } catch (e) {}
-    if (r) { ctx.waitUntil(kvWrite(env, "nt:hr", JSON.stringify(r))); return json(r); }
-    if (!kv) return json({ error: "nt_unavailable" }, 502);
+    try { r = await ntCompute(env); } catch (e) { r = { fail: "netz" }; }
+    if (r && !r.fail) { ctx.waitUntil(kvWrite(env, "nt:hr", JSON.stringify(r))); return json(r); }
+    if (!kv) return json({ error: "nt_unavailable", stage: r ? r.fail : "?" }, r && r.fail === "token" ? 401 : 424);
   }
   return new Response(kv.text, { status: 200, headers: JSON_HEADERS });
 }

@@ -848,7 +848,7 @@ object Extras {
                 return m
             }
             Pair(rd("solar"), rd("wind"))
-        } catch (e: Exception) { null }
+        } catch (e: Exception) { ntErr = e.message ?: e.javaClass.simpleName; null }
     }
 
     /** Kurzdiagnose zur Fortschreibung (wird unter dem Strommix angezeigt, solange Fehler auftreten). */
@@ -856,6 +856,7 @@ object Extras {
     @Volatile var xbStat: String = ""
     /** Bis wann Solar/Wind aus der Hochrechnung der Netzbetreiber stammen (Sekunden), 0 = nicht verwendet. */
     @Volatile var ntUntil: Long = 0L
+    @Volatile var ntErr: String = ""
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
         val n = s.t.size
@@ -880,6 +881,7 @@ object Extras {
         val wind = java.util.TreeMap<Long, Double>()
         val windParts = listOf("wind_onshore", "wind_offshore").map { fc(it) }
         // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
+        ntErr = ""
         val ntd = ntData()
         val ntSolar = ntd?.first
         val ntWind = ntd?.second?.takeIf { it.isNotEmpty() }
