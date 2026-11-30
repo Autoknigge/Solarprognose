@@ -360,6 +360,83 @@ async function search(url, env, ctx) {
   });
 }
 
+// Grenzüberschreitende Austauschfahrpläne (ENTSO-E Transparency, Day-ahead-Handelsfahrpläne, stündlich): Import/Export für "jetzt",
+// weil die gemessenen Flüsse erst Stunden später vorliegen. Antwort: { t: [Sekunden], imp: [MW], exp: [MW] } je Stunde, Summe aller Grenzen.
+const XB_DE = "10Y1001A1001A82H";
+const XB_NEIGHBORS = [
+  "10YAT-APG------L", "10YBE----------2", "10YCH-SWISSGRIDZ", "10YCZ-CEPS-----N", "10YDK-1--------W", "10YDK-2--------M",
+  "10YFR-RTE------C", "10YNL----------L", "10YNO-2--------T", "10YPL-AREA-----S", "10Y1001A1001A47J",
+];
+const XB_TTL = 1800;
+
+function xbStamp(ms) {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
+}
+
+// Liest alle Zeitreihen eines ENTSO-E-Dokuments und liefert { sekunden: MW } (Viertelstunden/Stunden auf Stunden gemittelt)
+function xbParse(xml) {
+  const out = new Map();
+  const cnt = new Map();
+  for (const ts of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
+    for (const per of ts.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
+      const st = /<start>([^<]+)<\/start>/.exec(per);
+      const rs = /<resolution>PT(\d+)M<\/resolution>/.exec(per);
+      if (!st || !rs) continue;
+      const t0 = Date.parse(st[1].length === 17 ? st[1].replace("Z", ":00Z") : st[1]) / 1000;
+      const step = Number(rs[1]) * 60;
+      for (const pt of per.match(/<Point>[\s\S]*?<\/Point>/g) || []) {
+        const pos = /<position>(\d+)<\/position>/.exec(pt);
+        const q = /<quantity>([-\d.]+)<\/quantity>/.exec(pt);
+        if (!pos || !q) continue;
+        const t = t0 + (Number(pos[1]) - 1) * step;
+        const h = Math.floor(t / 3600) * 3600;
+        out.set(h, (out.get(h) || 0) + Number(q[1]));
+        cnt.set(h, (cnt.get(h) || 0) + 1);
+      }
+    }
+  }
+  // Mittel je Stunde (bei Viertelstunden 4 Werte, bei Stundenwerten 1)
+  for (const [h, n] of cnt) out.set(h, out.get(h) / n);
+  return out;
+}
+
+async function xbFlow(env, from, to, ps, pe) {
+  const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A09&contract_MarketAgreement.Type=A01` +
+    `&in_Domain=${to}&out_Domain=${from}&periodStart=${ps}&periodEnd=${pe}`;
+  try {
+    const r = await fetch(u, { headers: { "user-agent": "solarprognose-worker" } });
+    if (!r.ok) return { ok: r.status === 400, map: new Map() }; // 400 = keine Daten für diese Richtung
+    return { ok: true, map: xbParse(await r.text()) };
+  } catch (e) {
+    return { ok: false, map: new Map() };
+  }
+}
+
+async function xb(url, env, ctx) {
+  if (!env.ENTSOE_TOKEN) return json({ error: "no_token" }, 503);
+  const start = url.searchParams.get("start") || berlinDate(-1);
+  const end = url.searchParams.get("end") || berlinDate(1);
+  if (!DATE_RE.test(start) || !DATE_RE.test(end)) return json({ error: "bad_date" }, 400);
+  return cached(ctx, `https://cache.invalid/xb1/${start}/${end}`, XB_TTL, async () => {
+    const ps = xbStamp(Date.parse(start + "T00:00:00Z") - 2 * 3600 * 1000);
+    const pe = xbStamp(Date.parse(end + "T00:00:00Z") + 26 * 3600 * 1000);
+    const imp = new Map();
+    const exp = new Map();
+    let good = 0;
+    const jobs = [];
+    for (const n of XB_NEIGHBORS) {
+      jobs.push(xbFlow(env, n, XB_DE, ps, pe).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) imp.set(h, (imp.get(h) || 0) + v); }));
+      jobs.push(xbFlow(env, XB_DE, n, ps, pe).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) exp.set(h, (exp.get(h) || 0) + v); }));
+    }
+    await Promise.all(jobs);
+    if (good < XB_NEIGHBORS.length * 2 * 0.7 || imp.size + exp.size === 0) return { error: json({ error: "entsoe_unavailable" }, 502) };
+    const hs = [...new Set([...imp.keys(), ...exp.keys()])].sort((a, b) => a - b);
+    return { text: JSON.stringify({ t: hs, imp: hs.map((h) => imp.get(h) || 0), exp: hs.map((h) => exp.get(h) || 0) }) };
+  });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
@@ -376,6 +453,7 @@ export default {
     if (url.pathname === "/profile") return profile(url, env, ctx);
     if (url.pathname === "/search") return search(url, env, ctx);
     if (url.pathname === "/yearly") return yearly(url, ctx);
+    if (url.pathname === "/xb") return xb(url, env, ctx);
     if (url.pathname === "/prices") return prices(url, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });

@@ -818,6 +818,18 @@ object Extras {
         }
     }
 
+    /** ENTSO-E-Austauschfahrpläne über den Worker: Stunde (Sekunden) -> [Import, Export] in MW; null ohne Worker/Token oder bei Fehler. */
+    private fun xbPlan(days: List<LocalDate>): java.util.TreeMap<Long, DoubleArray>? {
+        if (!Api.hasProxy) return null
+        return try {
+            val o = JSONObject(Api.get(Api.proxy + "/xb?start=" + days.first() + "&end=" + days.last(), true))
+            val t = o.getJSONArray("t"); val im = o.getJSONArray("imp"); val ex = o.getJSONArray("exp")
+            val m = java.util.TreeMap<Long, DoubleArray>()
+            for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
+            m.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null }
+    }
+
     /** Kurzdiagnose zur Fortschreibung (wird unter dem Strommix angezeigt, solange Fehler auftreten). */
     @Volatile var mixDiag: String = ""
 
@@ -868,12 +880,16 @@ object Extras {
             v2[k] = na
         }
         // Import/Export der vorläufigen Punkte: die Flussmeldungen sind stets Stunden alt, deshalb Saldo aus der Bilanz (Last - Erzeugung + Speicher laden)
+        var usedPlan = false
         run {
             val lastA = v2["Last"]
             val imp = v2["Import"]; val exp = v2["Export"]
             if (lastA != null && imp != null && exp != null) {
                 val impB = v2["ImportBilanz"]
+            val plan = xbPlan(days)
                 for (i in n until n + add) {
+                    val pe = plan?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
+                    if (pe != null) { imp[i] = pe.value[0]; exp[i] = pe.value[1]; impB?.set(i, 0.0); usedPlan = true; continue }
                     val ld = at(loadFc, t2[i]) ?: continue
                     if (ld < 1000.0) continue
                     var gen = 0.0
@@ -905,7 +921,7 @@ object Extras {
             if (ss != null) sShare = ss
             sT = t2[lastI]
         }
-        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, s.tradeSrc)
+        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else s.tradeSrc)
     }
 
     /** Ergänzt die Tagesreihe um vorläufige Punkte bis jetzt (Prognosen); dauert länger und kommt deshalb nach der Grundansicht. */

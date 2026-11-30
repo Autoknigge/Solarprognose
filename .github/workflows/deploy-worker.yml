@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+      ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -45,6 +46,19 @@ jobs:
             APP_TOKEN
         env:
           APP_TOKEN: ${{ secrets.APP_TOKEN }}
+
+      # ENTSO-E-Token (Austauschfahrpläne); ohne Token liefert der Worker für /xb einen Fehler und die App rechnet die Bilanz
+      - name: ENTSO-E-Token setzen
+        if: ${{ env.ENTSOE_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            ENTSOE_TOKEN
+        env:
+          ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
 
       # Nur wenn ein bezahlter Open-Meteo-Schlüssel hinterlegt ist; sonst nutzt der Worker die kostenlose Schnittstelle.
       - name: Open-Meteo-Schlüssel setzen
