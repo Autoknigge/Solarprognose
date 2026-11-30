@@ -819,10 +819,10 @@ object Extras {
     }
 
     /** ENTSO-E-Austauschfahrpläne über den Worker: Stunde (Sekunden) -> [Import, Export] in MW; null ohne Worker/Token oder bei Fehler. */
-    private fun xbPlan(days: List<LocalDate>): java.util.TreeMap<Long, DoubleArray>? {
+    private fun xbPlan(days: List<LocalDate>, phys: Boolean = false): java.util.TreeMap<Long, DoubleArray>? {
         if (!Api.hasProxy) return null
         return try {
-            val o = JSONObject(Api.get(Api.proxy + "/xb?start=" + days.first() + "&end=" + days.last(), true))
+            val o = JSONObject(Api.get(Api.proxy + "/xb?start=" + days.first() + "&end=" + days.last() + (if (phys) "&kind=phys" else ""), true))
             val t = o.getJSONArray("t"); val im = o.getJSONArray("imp"); val ex = o.getJSONArray("exp")
             val m = java.util.TreeMap<Long, DoubleArray>()
             for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
@@ -881,13 +881,17 @@ object Extras {
         }
         // Import/Export der vorläufigen Punkte: die Flussmeldungen sind stets Stunden alt, deshalb Saldo aus der Bilanz (Last - Erzeugung + Speicher laden)
         var usedPlan = false
+        var usedPhys = false
         run {
             val lastA = v2["Last"]
             val imp = v2["Import"]; val exp = v2["Export"]
             if (lastA != null && imp != null && exp != null) {
                 val impB = v2["ImportBilanz"]
             val plan = xbPlan(days)
+            val phys = xbPlan(days, true)
                 for (i in n until n + add) {
+                    val ph = phys?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
+                    if (ph != null) { imp[i] = ph.value[0]; exp[i] = ph.value[1]; impB?.set(i, 0.0); usedPhys = true; continue }
                     val pe = plan?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
                     if (pe != null) { imp[i] = pe.value[0]; exp[i] = pe.value[1]; impB?.set(i, 0.0); usedPlan = true; continue }
                     val ld = at(loadFc, t2[i]) ?: continue
@@ -921,7 +925,7 @@ object Extras {
             if (ss != null) sShare = ss
             sT = t2[lastI]
         }
-        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else s.tradeSrc)
+        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc)
     }
 
     /** Ergänzt die Tagesreihe um vorläufige Punkte bis jetzt (Prognosen); dauert länger und kommt deshalb nach der Grundansicht. */

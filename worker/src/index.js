@@ -402,8 +402,9 @@ function xbParse(xml) {
   return out;
 }
 
-async function xbFlow(env, from, to, ps, pe) {
-  const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A09&contract_MarketAgreement.Type=A01` +
+async function xbFlow(env, from, to, ps, pe, phys) {
+  const kind = phys ? "documentType=A11" : "documentType=A09&contract_MarketAgreement.Type=A01";
+  const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&${kind}` +
     `&in_Domain=${to}&out_Domain=${from}&periodStart=${ps}&periodEnd=${pe}`;
   try {
     const r = await fetch(u, { headers: { "user-agent": "solarprognose-worker" } });
@@ -419,20 +420,25 @@ async function xb(url, env, ctx) {
   const start = url.searchParams.get("start") || berlinDate(-1);
   const end = url.searchParams.get("end") || berlinDate(1);
   if (!DATE_RE.test(start) || !DATE_RE.test(end)) return json({ error: "bad_date" }, 400);
-  return cached(ctx, `https://cache.invalid/xb1/${start}/${end}`, XB_TTL, async () => {
+  const phys = url.searchParams.get("kind") === "phys";
+  return cached(ctx, `https://cache.invalid/xb1/${phys ? "p" : "s"}/${start}/${end}`, phys ? 600 : XB_TTL, async () => {
     const ps = xbStamp(Date.parse(start + "T00:00:00Z") - 2 * 3600 * 1000);
     const pe = xbStamp(Date.parse(end + "T00:00:00Z") + 26 * 3600 * 1000);
     const imp = new Map();
     const exp = new Map();
+    const hc = new Map();
     let good = 0;
     const jobs = [];
     for (const n of XB_NEIGHBORS) {
-      jobs.push(xbFlow(env, n, XB_DE, ps, pe).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) imp.set(h, (imp.get(h) || 0) + v); }));
-      jobs.push(xbFlow(env, XB_DE, n, ps, pe).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) exp.set(h, (exp.get(h) || 0) + v); }));
+      jobs.push(xbFlow(env, n, XB_DE, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { imp.set(h, (imp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
+      jobs.push(xbFlow(env, XB_DE, n, ps, pe, phys).then((r) => { if (r.ok) good++; for (const [h, v] of r.map) { exp.set(h, (exp.get(h) || 0) + v); hc.set(h, (hc.get(h) || 0) + 1); } }));
     }
     await Promise.all(jobs);
     if (good < XB_NEIGHBORS.length * 2 * 0.7 || imp.size + exp.size === 0) return { error: json({ error: "entsoe_unavailable" }, 502) };
-    const hs = [...new Set([...imp.keys(), ...exp.keys()])].sort((a, b) => a - b);
+    // Jüngste Stunden sind bei den gemessenen Flüssen oft lückenhaft (erst einzelne Grenzen gemeldet): solche Stunden weglassen
+    const mx = Math.max(0, ...hc.values());
+    const hs = [...new Set([...imp.keys(), ...exp.keys()])].filter((h) => !phys || (hc.get(h) || 0) >= mx * 0.8).sort((a, b) => a - b);
+    if (!hs.length) return { error: json({ error: "entsoe_unavailable" }, 502) };
     return { text: JSON.stringify({ t: hs, imp: hs.map((h) => imp.get(h) || 0), exp: hs.map((h) => exp.get(h) || 0) }) };
   });
 }
