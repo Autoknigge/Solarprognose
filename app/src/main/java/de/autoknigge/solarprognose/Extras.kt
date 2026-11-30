@@ -830,12 +830,14 @@ object Extras {
                 for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
                 return m.takeIf { it.isNotEmpty() }
             }
+            xbStat = o.optJSONObject("stat")?.let { "Fahrplan wich zuletzt im Schnitt um " + Calc.fmt1(it.getDouble("mae") / 1000.0) + " GW von den Messwerten ab (" + it.getInt("n") + " Std.)" } ?: ""
             Pair(rd("plan"), rd("phys"))
         } catch (e: Exception) { null }
     }
 
     /** Kurzdiagnose zur Fortschreibung (wird unter dem Strommix angezeigt, solange Fehler auftreten). */
     @Volatile var mixDiag: String = ""
+    @Volatile var xbStat: String = ""
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
         val n = s.t.size

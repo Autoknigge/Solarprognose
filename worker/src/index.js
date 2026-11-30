@@ -451,8 +451,43 @@ async function warmXb(env) {
     if (r) await kvWrite(env, "xb:plan", JSON.stringify(r));
   } else if (physOld) {
     const r = await xbCompute(env, true);
-    if (r) await kvWrite(env, "xb:phys", JSON.stringify(r));
+    if (r) {
+      await kvWrite(env, "xb:phys", JSON.stringify(r));
+      await xbStatUpdate(env, plan, r);
+    }
   }
+}
+
+// Abweichungsstatistik: Netto (Import - Export) laut Fahrplan gegenüber dem später gemessenen Fluss, je Stunde, letzte 7 Tage.
+async function xbStatUpdate(env, plan, phys) {
+  if (!plan) return;
+  let pj;
+  try { pj = JSON.parse(plan.text); } catch (e) { return; }
+  const pm = new Map();
+  pj.t.forEach((h, i) => pm.set(h, pj.imp[i] - pj.exp[i]));
+  const old = await kvRead(env, "xb:stat");
+  let rec = {};
+  try { if (old) rec = JSON.parse(old.text); } catch (e) {}
+  let changed = false;
+  const lim = Date.now() / 1000 - 7 * 86400;
+  phys.t.forEach((h, i) => {
+    if (!pm.has(h) || h < lim) return;
+    const v = [Math.round(pm.get(h)), Math.round(phys.imp[i] - phys.exp[i])];
+    if (!rec[h] || rec[h][1] !== v[1]) { rec[h] = v; changed = true; }
+  });
+  for (const k of Object.keys(rec)) if (Number(k) < lim) { delete rec[k]; changed = true; }
+  if (changed) await kvWrite(env, "xb:stat", JSON.stringify(rec));
+}
+
+function xbStatSummary(text) {
+  try {
+    const rec = JSON.parse(text);
+    const v = Object.values(rec);
+    if (v.length < 3) return null;
+    let abs = 0, bias = 0;
+    for (const [a, b] of v) { abs += Math.abs(a - b); bias += a - b; }
+    return { n: v.length, mae: Math.round(abs / v.length), bias: Math.round(bias / v.length) };
+  } catch (e) { return null; }
 }
 
 async function xb(url, env, ctx) {
@@ -467,7 +502,8 @@ async function xb(url, env, ctx) {
   }
   const [plan, phys] = await Promise.all([get("xb:plan", false, 7200), get("xb:phys", true, 2400)]);
   if (!plan && !phys) return json({ error: "entsoe_unavailable" }, 502);
-  return json({ plan, phys });
+  const st = await kvRead(env, "xb:stat");
+  return json({ plan, phys, stat: st ? xbStatSummary(st.text) : null });
 }
 
 export default {
