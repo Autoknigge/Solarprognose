@@ -597,6 +597,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 (if (net >= 0) "Netto-Import (Import-Export) " else "Netto-Export (Export-Import) ") + Calc.fmt2(Math.abs(net)) + " GW",
                 fontSize = 12.sp, color = LocalMuted.current
             )
+            // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
+            if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }
         if (n > 1) {
             androidx.compose.material3.Slider(

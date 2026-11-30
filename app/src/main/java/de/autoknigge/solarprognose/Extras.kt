@@ -941,7 +941,8 @@ object Extras {
         val lastDay = Instant.ofEpochSecond(s.t.last()).atZone(berlin).toLocalDate()
         if (lastDay != today && lastDay != today.minusDays(1)) return@withContext s
         val days = if (lastDay == today) listOf(today) else listOf(today.minusDays(1), today)
-        val e = try { extendToNow(s, days) } catch (ex: Exception) { s }
+        mixDiag = ""
+        val e = try { extendToNow(s, days) } catch (ex: Exception) { mixDiag = "Fehler: " + ex.javaClass.simpleName + " " + (ex.message ?: ""); s }
         if (e !== s) synchronized(mixCache) { mixCache[0] = System.currentTimeMillis() to e }
         e
     }
