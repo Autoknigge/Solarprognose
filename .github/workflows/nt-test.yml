@@ -23,6 +23,8 @@ jobs:
             curl -sS -o /tmp/r.txt -w "HTTP %{http_code} Typ %{content_type}\n" -H "Authorization: Bearer $tok" "https://ds.netztransparenz.de/api/v1/data/hochrechnung/$kind/$from/$to"
             wc -l /tmp/r.txt
             head -c 600 /tmp/r.txt; echo
+            echo "-- 30.11. 08:00-08:45 UTC"
+            grep "^2026-11-30;08:" /tmp/r.txt
             echo "-- letzte Zeilen"
             tail -n 3 /tmp/r.txt | head -c 400; echo
           done
