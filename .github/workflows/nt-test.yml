@@ -1,0 +1,28 @@
+name: Netztransparenz testen
+
+# Einmaliger Test des Zugangs: gibt nur Statuscodes und die ersten Zeilen der Antwort aus (nie den Token).
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Abruf
+        env:
+          CID: ${{ secrets.NETZTRANSPARENZ_CLIENT_ID }}
+          CSEC: ${{ secrets.NETZTRANSPARENZ_CLIENT_SECRET }}
+        run: |
+          tok=$(curl -sS -X POST https://identity.netztransparenz.de/users/connect/token -d grant_type=client_credentials --data-urlencode "client_id=$CID" --data-urlencode "client_secret=$CSEC" | jq -r '.access_token // empty')
+          if [ -z "$tok" ]; then echo "Kein Token erhalten"; exit 1; fi
+          echo "Token erhalten"
+          from=$(date -u -d 'yesterday' +%Y-%m-%dT00:00:00)
+          to=$(date -u -d 'tomorrow' +%Y-%m-%dT00:00:00)
+          for kind in Solar Wind; do
+            echo "== $kind =="
+            curl -sS -o /tmp/r.txt -w "HTTP %{http_code} Typ %{content_type}\n" -H "Authorization: Bearer $tok" "https://ds.netztransparenz.de/api/v1/data/hochrechnung/$kind/$from/$to"
+            wc -l /tmp/r.txt
+            head -c 600 /tmp/r.txt; echo
+            echo "-- letzte Zeilen"
+            tail -n 3 /tmp/r.txt | head -c 400; echo
+          done
