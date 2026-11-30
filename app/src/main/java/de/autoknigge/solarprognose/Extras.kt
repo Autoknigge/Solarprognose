@@ -867,7 +867,23 @@ object Extras {
             if (fc != null && fc.isNotEmpty()) for (i in n until n + add) at(fc, t2[i])?.let { na[i] = it.coerceAtLeast(0.0) }
             v2[k] = na
         }
-        // Import und Export der vorläufigen Punkte bleiben auf dem letzten gemeldeten Wert (keine Bilanzrechnung)
+        // Import/Export der vorläufigen Punkte: die Flussmeldungen sind stets Stunden alt, deshalb Saldo aus der Bilanz (Last - Erzeugung + Speicher laden)
+        run {
+            val lastA = v2["Last"]
+            val imp = v2["Import"]; val exp = v2["Export"]
+            if (lastA != null && imp != null && exp != null) {
+                val impB = v2["ImportBilanz"]
+                for (i in n until n + add) {
+                    val ld = at(loadFc, t2[i]) ?: continue
+                    if (ld < 1000.0) continue
+                    var gen = 0.0
+                    for (g in MIX_GROUPS) gen += v2[g]?.get(i) ?: 0.0
+                    val net = ld - gen + (v2["PumpLaden"]?.get(i) ?: 0.0) + (v2["BattLaden"]?.get(i) ?: 0.0)
+                    if (net >= 0) { imp[i] = net; exp[i] = 0.0; impB?.set(i, net) } else { imp[i] = 0.0; exp[i] = -net; impB?.set(i, 0.0) }
+                }
+            }
+        }
+        // Import und Export der vorläufigen Punkte siehe oben
         // Anteile am Verbrauch auf den vorläufigen Zeitpunkt umrechnen: Last aus Prognose, sonst vom letzten Messwert abgeleitet
         var sShare = s.solarShare
         var rShare = s.renShare
