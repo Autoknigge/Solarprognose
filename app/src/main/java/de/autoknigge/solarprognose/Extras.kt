@@ -830,7 +830,7 @@ object Extras {
                 for (i in 0 until minOf(t.length(), im.length(), ex.length())) m[t.getLong(i)] = doubleArrayOf(im.getDouble(i), ex.getDouble(i))
                 return m.takeIf { it.isNotEmpty() }
             }
-            xbStat = o.optJSONObject("stat")?.let { "Fahrplan wich zuletzt im Schnitt um " + Calc.fmt1(it.getDouble("mae") / 1000.0) + " GW von den Messwerten ab (" + it.getInt("n") + " Std.)" } ?: ""
+            xbStat = o.optJSONObject("stat")?.let { "Fahrplan wich zuletzt im Schnitt um " + Calc.fmt1(it.getDouble("mae") / 1000.0) + " GW von den Messwerten ab" } ?: ""
             Pair(rd("plan"), rd("phys"))
         } catch (e: Exception) { null }
     }
