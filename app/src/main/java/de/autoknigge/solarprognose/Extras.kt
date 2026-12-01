@@ -88,7 +88,7 @@ object Extras {
 
     /**
      * Empfehlung zum E-Auto-Laden für die Zeit von jetzt bis zu drei Tage voraus: (Zeitraum, Einheit, Begründung).
-     * 1. Erster Tag, an dem die eigene Anlage mindestens 30 kWh liefert: Zeitraum mit starker Erzeugung.
+     * 1. Erster Tag, an dem die eigene Anlage mindestens 25 kWh liefert: Zeitraum mit starker Erzeugung.
      * 2. Sonst der Zeitraum mit dem größten Anteil an Wind- und Solarstrom im Netz (Anteilsprognose, intern gestützt durch Börsenpreise,
      *    die nie angezeigt werden). Samstag und Sonntag werden bevorzugt, weil die Industrie dann viel weniger Strom braucht.
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
@@ -140,7 +140,7 @@ object Extras {
         // 1) eigene Anlage
         var solarRes: Pair<String, String>? = null
         for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < horizonEnd }.sortedBy { it.date }) {
-            if (d.kwh < 30.0 || d.hours.isEmpty()) continue
+            if (d.kwh < 25.0 || d.hours.isEmpty()) continue
             val mx = d.hours.maxOf { it.power }
             if (mx <= 0.0) continue
             val pk = d.hours.indexOfFirst { it.power == mx }
@@ -151,7 +151,7 @@ object Extras {
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " über 30 kWh.")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " über 25 kWh.")
             break
         }
 
