@@ -213,7 +213,8 @@ object Extras {
                 val wk = isWeekend(z0.toLocalDate())
                 val fw = freeWord(z0.toLocalDate())
                 val evening = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 17..19 } >= 2
-                val dip = blockPrice != null && pMean != null && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
+                // Preiseinbruch zählt nur dann als Überangebot, wenn Wind und Sonne es bestätigen: in einer Dunkelflaute fällt der Preis nachts durch sinkende Last, nicht durch Überangebot
+                val dip = blockPrice != null && pMean != null && blockRen != null && blockRen >= 45.0 && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
                 val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0)) || dip
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
@@ -248,14 +249,15 @@ object Extras {
             }
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
-        val tip = "In den nächsten Tagen wenig Wind und Sonne (Dunkelflaute" + (if (bestBlockPrice == null) ", Vorhersage ohne Marktpreise" else "") + "): nur so viel laden wie nötig, in Kürze dann voll laden"
+        val tip = "In den nächsten Tagen wenig Wind und Sonne (Dunkelflaute, Vorhersage): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         // Fehlt die Anteilsprognose (Abruf gescheitert), darf nichts über Wind und Sonne behauptet werden: kein "Dunkelflaute"
         val unknown = bestRen == null
-        // Dunkelflaute nur, wenn die Prognose wenig Wind und Sonne zeigt UND die Preise (soweit bekannt) nicht unter dem Mittel liegen
-        val priceOk = bestBlockPrice == null || pMean == null || bestBlockPrice >= pMean
-        val low = bestRen != null && bestRen < 45.0 && priceOk
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)" else "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)") else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
+        // "wenig": bestes Fenster der nächsten Tage unter 45 % Erneuerbare an der Last; "Dunkelflaute": selbst das beste Fenster unter 30 %
+        // (Wind und Solar unter etwa 15 % der Erzeugung, dazu Biomasse und Wasserkraft). Preise zählen hier bewusst nicht: auch in der Dunkelflaute fallen sie nachts durch sinkende Last.
+        val low = bestRen != null && bestRen < 45.0
+        val dark = bestRen != null && bestRen < 30.0
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)" else "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)") else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
