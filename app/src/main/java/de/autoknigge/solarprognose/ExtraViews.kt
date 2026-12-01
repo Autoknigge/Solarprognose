@@ -292,7 +292,7 @@ fun DampDialog(plant: Plant, onSet: (Double) -> Unit, onDismiss: () -> Unit) {
                         "Je kleiner diese, desto stärker folgt die Prognose der Messung; je größer, desto näher bleibt sie am Wettermodell.",
                     fontSize = 13.sp, lineHeight = 17.sp
                 )
-                Text("Dämpfung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 60) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Dämpfung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 100) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.material3.Slider(
                     value = damp, onValueChange = { damp = (Math.round(it / 10f) * 10).toFloat() },
                     onValueChangeFinished = { onSet(1.0 - damp / 100.0) },

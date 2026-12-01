@@ -36,8 +36,8 @@ data class Plant(
     val shades: List<Shade> = emptyList(),
     /** DWD-Station für die beobachtete Bewölkung (Bright-Sky-Stations-ID); leer = automatisch die nächste mit Bewölkungsdaten. */
     val obsStation: String = "",
-    /** Stärke der Bewölkungskorrektur als Exponent (0 = keine Korrektur, 1 = voll); Dämpfung = 1 - Exponent. */
-    val corrExp: Double = 0.4
+    /** Stärke der Bewölkungskorrektur als Exponent (0 = keine Korrektur, 1 = voll); Dämpfung = 1 - Exponent. Standard: 0 = Dämpfung 100 %, das gewählte Wettermodell gilt 1:1. */
+    val corrExp: Double = 0.0
 ) {
     /** Alles, was die Einstrahlungsdaten beim Anbieter beeinflusst. */
     val geoSig: String get() = "$lat,$lon,$tilt,$az"
@@ -73,7 +73,7 @@ data class Plant(
                 (0 until a.length()).mapNotNull { i -> try { Shade.fromJson(a.getJSONObject(i)) } catch (e: Exception) { null } }
             } ?: emptyList(),
             obsStation = o.optString("obsStation", ""),
-            corrExp = o.optDouble("corrExp", 0.4).coerceIn(0.0, 1.0)
+            corrExp = o.optDouble("corrExp", 0.0).coerceIn(0.0, 1.0)
         )
     }
 }
