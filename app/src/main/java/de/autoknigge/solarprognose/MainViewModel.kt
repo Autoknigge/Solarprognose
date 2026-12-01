@@ -293,6 +293,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Stärke der Bewölkungskorrektur (Exponent 0..1) für eine Anlage setzen. */
+    fun setCorrExp(p: Plant, e: Double) {
+        val np = p.copy(corrExp = e.coerceIn(0.0, 1.0))
+        plants = plants.map { if (it.id == p.id) np else it }
+        store.savePlants(plants)
+    }
+
     fun deletePlant(id: String) {
         plants = plants.filter { it.id != id }
         store.savePlants(plants)

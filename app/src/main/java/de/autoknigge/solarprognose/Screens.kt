@@ -405,6 +405,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 // Frühe Schätzung vor genug Satellitendaten: beobachtete Bewölkung (DWD) gegen Bewölkung des gewählten Modells
                 val obs = vm.obsCloud[plant.id]
                 var stationDialog by remember { mutableStateOf(false) }
+                var dampDialog by remember { mutableStateOf(false) }
+                if (dampDialog) DampDialog(plant, { vm.setCorrExp(plant, it) }, { dampDialog = false })
                 if (stationDialog) ObsStationDialog(plant, { vm.setObsStation(plant, it); stationDialog = false }, { stationDialog = false })
                 var modelCloud: Double? = null
                 // Nur nach Sonnenaufgang: eine Beobachtung in der Nacht sagt nichts über die Bewölkung am Tag
@@ -425,7 +427,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                 }
                 // Gedämpft (Exponent 0,4): Satellit und DWD unterschätzen bei dichter Decke das tatsächliche Licht
-                val corrDay = Math.pow(satFactor ?: obsFactor ?: 1.0, 0.4)
+                val corrDay = Math.pow(satFactor ?: obsFactor ?: 1.0, plant.corrExp)
                 // Mit Satellitenmessung: vergangener Teil des Tages aus der Messung. Für den Rest zählt nur die Abweichung der letzten ein bis zwei Stunden:
                 // Klart es auf, fällt die Korrektur weg; ziehen Wolken auf, greift sie sofort. Ohne Satellitendaten: Tageswert des Modells (ggf. nach DWD-Bewölkung).
                 // Ob die letzten Stunden hell genug für einen Satellitenvergleich waren, wird am Modell-neutralen Wert (ICON) entschieden,
@@ -451,8 +453,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                     if (cnt2 >= 1 && sm2 > 0.0 && (ss2 / sm2 < 0.85 || ss2 / sm2 > 1.15)) (ss2 / sm2).coerceIn(0.05, 1.6) else null
                 }
-                val corr = if (haveSat) Math.pow(recentFactor ?: 1.0, 0.4) else corrDay
-                val satIcon = if (haveSat && dSmIcon > 0.0) (if (satFactor != null) Math.pow(dSs / dSmIcon, 0.4) else 1.0) else null
+                val corr = if (haveSat) Math.pow(recentFactor ?: 1.0, plant.corrExp) else corrDay
+                val satIcon = if (haveSat && dSmIcon > 0.0) (if (satFactor != null) Math.pow(dSs / dSmIcon, plant.corrExp) else 1.0) else null
                 val restSel = restModel?.let { it * modelFk * corr }
                 val todayTotal = if (satIcon != null && restSel != null) (d0.kwh - (restModel ?: 0.0)) * satIcon + restSel else d0.kwh * modelFk * corr
                 val fk = if (d0.kwh > 0.0) todayTotal / d0.kwh else 1.0
@@ -467,7 +469,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                     if (cnt < 3 || gg < 150.0) return null
                     val r = ss / gg
-                    return if (r < 0.85 || r > 1.15) Math.pow(r.coerceIn(0.05, 1.6), 0.4) else 1.0
+                    return if (r < 0.85 || r > 1.15) Math.pow(r.coerceIn(0.05, 1.6), plant.corrExp) else 1.0
                 }
                 // Tageswerte für Diagramme und Summen: gewähltes Modell
                 fun adjDay(d: Day): Day {
@@ -484,7 +486,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 val best = dayListA.maxByOrNull { it.kwh } ?: adjDay(t0)
                 val diagText = "Diagnose: DWD-Bewölkung " + (obs?.let { Calc.fmt0(it.pct) + " %" + (it.station?.let { st -> " (" + st + (it.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") + ")" } ?: "") } ?: "keine Daten") +
                     " · Satellit: " + (if (satMap == null) "keine Daten" else if (dCnt == 0) "noch keine vergleichbare Stunde" else dCnt.toString() + " Std., Messung " + Calc.fmt0(dSs / dCnt) + " gegen Modell " + Calc.fmt0(dSm / dCnt) + " W/m²") +
-                    " · Korrektur Resttag " + Calc.fmt2(corr)
+                    " · Korrektur Resttag " + Calc.fmt2(corr) + " (Dämpfung " + Calc.fmt0((1.0 - plant.corrExp) * 100) + " %)"
                 val rest = if (satIcon != null) restSel else restModel?.let { it * fk }
 
                 val uvNow = nowC?.let { c ->
@@ -579,7 +581,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                     res
                 })
-                else if (rest != null) TodayCard(total = d0.kwh * fk, rest = rest, diag = diagText, stationLabel = obs?.station?.let { st -> st + (obs?.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") }, onStation = { stationDialog = true },satNote = satFactor?.let { "Korrigiert nach Satellitenmessung (Einstrahlung bisher " + Calc.fmt0(it * 100) + " % des Modells " + selName + "). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: obsFactor?.let { "Frühe Schätzung nach beobachteter Bewölkung (DWD" + (obs?.station?.let { st -> ", " + st } ?: "") + ": " + Calc.fmt0(obs?.pct ?: 0.0) + " %, Modell: " + Calc.fmt0(modelCloud ?: 0.0) + " %). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: ("Modell " + selName + ". " + (spread(d0) ?: "") + " „Bisher“ aus dem Wetter berechnet, nicht gemessen."), nowKw = nowKw, sunTotal = adjDay(d0).sunH, sunRest = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) })
+                else if (rest != null) TodayCard(total = d0.kwh * fk, rest = rest, diag = diagText, stationLabel = obs?.station?.let { st -> st + (obs?.km?.let { k -> ", " + Calc.fmt0(k) + " km" } ?: "") }, onStation = { stationDialog = true }, dampLabel = Calc.fmt0((1.0 - plant.corrExp) * 100) + " %", onDamp = { dampDialog = true }, satNote = satFactor?.let { "Korrigiert nach Satellitenmessung (Einstrahlung bisher " + Calc.fmt0(it * 100) + " % des Modells " + selName + "). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: obsFactor?.let { "Frühe Schätzung nach beobachteter Bewölkung (DWD" + (obs?.station?.let { st -> ", " + st } ?: "") + ": " + Calc.fmt0(obs?.pct ?: 0.0) + " %, Modell: " + Calc.fmt0(modelCloud ?: 0.0) + " %). Modellprognose war " + Calc.fmt1(d0.kwh * modelFk) + " kWh." } ?: ("Modell " + selName + ". " + (spread(d0) ?: "") + " „Bisher“ aus dem Wetter berechnet, nicht gemessen."), nowKw = nowKw, sunTotal = adjDay(d0).sunH, sunRest = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) })
                 fun scaleHours(f0: Forecast): Forecast {
                     val ratio = f0.days.associate { d -> d.date to (if (d.kwh > 0.0) adjDay(d).kwh / d.kwh else 1.0) }
                     val cm = modelsMap?.get("$selModel#cloud"); val tm = modelsMap?.get("$selModel#temp"); val rm = modelsMap?.get("$selModel#rain")

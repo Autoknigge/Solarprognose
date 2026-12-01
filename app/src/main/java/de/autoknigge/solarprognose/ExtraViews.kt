@@ -234,7 +234,7 @@ fun TomorrowCard(total: Double, sunTotal: Double?, firstKwh: String?) {
 }
 
 @Composable
-fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Double? = null, sunRest: Double? = null, satNote: String? = null, diag: String? = null, stationLabel: String? = null, onStation: (() -> Unit)? = null) {
+fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Double? = null, sunRest: Double? = null, satNote: String? = null, diag: String? = null, stationLabel: String? = null, onStation: (() -> Unit)? = null, dampLabel: String? = null, onDamp: (() -> Unit)? = null) {
     val done = (total - rest).coerceAtLeast(0.0)
     val frac = if (total > 0.0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
     SectionCard(title = "") {
@@ -258,15 +258,53 @@ fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Doub
             else Spacer(Modifier.weight(1f))
             if (onStation != null) {
                 Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Gold, RoundedCornerShape(12.dp))
-                        .clickable { onStation() }.padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("DWD-Station\nändern", fontSize = 11.sp, lineHeight = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Gold, RoundedCornerShape(12.dp))
+                            .clickable { onStation() }.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("DWD-Station\nändern", fontSize = 11.sp, lineHeight = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                    if (onDamp != null) Box(
+                        Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Gold, RoundedCornerShape(12.dp))
+                            .clickable { onDamp() }.padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("Dämpfung\n" + (dampLabel ?: ""), fontSize = 11.sp, lineHeight = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                 }
             }
         }
     }
+}
+
+/** Stärke der Bewölkungskorrektur: Schieber für die Dämpfung (0 % = volle Anpassung an die Messung, 100 % = keine Anpassung). */
+@Composable
+fun DampDialog(plant: Plant, onSet: (Double) -> Unit, onDismiss: () -> Unit) {
+    var damp by remember { mutableStateOf(((1.0 - plant.corrExp) * 100).toFloat().coerceIn(0f, 100f)) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Schließen") } },
+        title = { Text("Dämpfung der Korrektur") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Anpassung der Tagesprognose an die gemessene Bewölkung (Satellit). Bei dichter Decke unterschätzen die Messungen das Licht, deshalb die Dämpfung. " +
+                        "Je kleiner diese, desto stärker folgt die Prognose der Messung; je größer, desto näher bleibt sie am Wettermodell.",
+                    fontSize = 13.sp, lineHeight = 17.sp
+                )
+                Text("Dämpfung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 60) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.Slider(
+                    value = damp, onValueChange = { damp = (Math.round(it / 5f) * 5).toFloat() },
+                    onValueChangeFinished = { onSet(1.0 - damp / 100.0) },
+                    valueRange = 0f..100f, steps = 19
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("0 % · folgt der Messung", fontSize = 11.sp, color = Muted)
+                    Text("100 % · keine Korrektur", fontSize = 11.sp, color = Muted)
+                }
+            }
+        }
+    )
 }
 
 /** Auswahl der DWD-Station für die beobachtete Bewölkung: Liste der nächsten Stationen mit Entfernung. */

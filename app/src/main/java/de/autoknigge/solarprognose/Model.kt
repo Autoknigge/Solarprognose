@@ -35,7 +35,9 @@ data class Plant(
     val limitW: Int,
     val shades: List<Shade> = emptyList(),
     /** DWD-Station für die beobachtete Bewölkung (Bright-Sky-Stations-ID); leer = automatisch die nächste mit Bewölkungsdaten. */
-    val obsStation: String = ""
+    val obsStation: String = "",
+    /** Stärke der Bewölkungskorrektur als Exponent (0 = keine Korrektur, 1 = voll); Dämpfung = 1 - Exponent. */
+    val corrExp: Double = 0.4
 ) {
     /** Alles, was die Einstrahlungsdaten beim Anbieter beeinflusst. */
     val geoSig: String get() = "$lat,$lon,$tilt,$az"
@@ -53,6 +55,7 @@ data class Plant(
         .put("limitW", limitW)
         .put("shades", JSONArray().also { a -> shades.forEach { a.put(it.toJson()) } })
         .put("obsStation", obsStation)
+        .put("corrExp", corrExp)
 
     companion object {
         fun fromJson(o: JSONObject) = Plant(
@@ -69,7 +72,8 @@ data class Plant(
             shades = o.optJSONArray("shades")?.let { a ->
                 (0 until a.length()).mapNotNull { i -> try { Shade.fromJson(a.getJSONObject(i)) } catch (e: Exception) { null } }
             } ?: emptyList(),
-            obsStation = o.optString("obsStation", "")
+            obsStation = o.optString("obsStation", ""),
+            corrExp = o.optDouble("corrExp", 0.4).coerceIn(0.0, 1.0)
         )
     }
 }
