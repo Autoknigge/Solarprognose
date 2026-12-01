@@ -437,8 +437,12 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
     val cur = prices.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
     val todays = prices.filter { dateOf(it) == today }
     val hasTomorrow = prices.any { dateOf(it) == today.plusDays(1) }
-    val cheapest = todays.minByOrNull { it.ct }
-    val dearest = todays.maxByOrNull { it.ct }
+    // Ausblick statt Rückblick: günstigste und teuerste Stunde ab der laufenden Stunde, bis zu 24 Stunden voraus (soweit die Preise vorliegen)
+    val hourStart = nowSec / 3600 * 3600
+    val ahead = prices.filter { it.start >= hourStart && it.start < hourStart + 24 * 3600 }
+    val cheapest = ahead.minByOrNull { it.ct }
+    val dearest = ahead.maxByOrNull { it.ct }
+    fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
     SectionCard(title = "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
         val s = sel
@@ -449,8 +453,9 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
         } else {
             (if (cur != null) "Jetzt: " + Calc.fmt1(cur.ct) + " ct/kWh" else "Gerade kein aktueller Preis") + "\n" +
                 if (cheapest != null && dearest != null) {
-                    "Heute am günstigsten " + priceHourText(cheapest, zone) + " (" + Calc.fmt1(cheapest.ct) + " ct), am teuersten " +
-                        priceHourText(dearest, zone) + " (" + Calc.fmt1(dearest.ct) + " ct)"
+                    (if (ahead.size >= 24) "In den nächsten 24 Stunden" else "In den verfügbaren Stunden bis " + priceHourText(ahead.last(), zone).substringAfter("–").substringBefore(" Uhr") + " Uhr") +
+                        " am günstigsten " + dayWord(cheapest) + " " + priceHourText(cheapest, zone) + " (" + Calc.fmt1(cheapest.ct) + " ct), am teuersten " +
+                        dayWord(dearest) + " " + priceHourText(dearest, zone) + " (" + Calc.fmt1(dearest.ct) + " ct)"
                 } else {
                     " "
                 }
