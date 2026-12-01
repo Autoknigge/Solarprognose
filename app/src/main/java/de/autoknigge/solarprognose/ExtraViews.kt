@@ -294,9 +294,9 @@ fun DampDialog(plant: Plant, onSet: (Double) -> Unit, onDismiss: () -> Unit) {
                 )
                 Text("Dämpfung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 60) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.material3.Slider(
-                    value = damp, onValueChange = { damp = (Math.round(it / 5f) * 5).toFloat() },
+                    value = damp, onValueChange = { damp = (Math.round(it / 10f) * 10).toFloat() },
                     onValueChangeFinished = { onSet(1.0 - damp / 100.0) },
-                    valueRange = 0f..100f, steps = 19
+                    valueRange = 0f..100f, steps = 9
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("0 % · folgt der Messung", fontSize = 11.sp, color = Muted)
