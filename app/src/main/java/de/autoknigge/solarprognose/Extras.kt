@@ -506,7 +506,7 @@ object Extras {
 
     // ---------- Strommix (Energy-Charts, Fraunhofer ISE) ----------
 
-    val MIX_GROUPS = listOf("Kohle", "Erdgas", "Biomasse", "Wind", "Wasserkraft", "Pumpspeicher", "Batterie", "Solar", "Sonstige")
+    val MIX_GROUPS = listOf("Kohle", "Erdgas", "Wind", "Solar", "Biomasse", "Wasserkraft", "Pumpspeicher", "Batterie", "Sonstige")
     private val mixCache = HashMap<Int, Pair<Long, MixSeries>>()
 
     private fun mixGroup(name: String): String? {
