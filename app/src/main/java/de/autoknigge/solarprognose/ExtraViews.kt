@@ -442,6 +442,17 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
     val ahead = prices.filter { it.start >= hourStart && it.start < hourStart + 24 * 3600 }
     val cheapest = ahead.minByOrNull { it.ct }
     val dearest = ahead.maxByOrNull { it.ct }
+    // Erfahrungswert: günstigstes Drei-Stunden-Fenster im Mittel der vollständigen Tage bis heute (je Uhrzeit gemittelt)
+    val typical: String? = run {
+        val byDay = prices.filter { dateOf(it) <= today }.groupBy { dateOf(it) }.filter { it.value.size >= 24 }
+        if (byDay.isEmpty()) null else {
+            val avg = DoubleArray(24)
+            for ((_, l) in byDay) for (p in l) avg[Instant.ofEpochSecond(p.start).atZone(zone).hour] += p.ct / byDay.size
+            var best = 0; var bv = Double.MAX_VALUE
+            for (h in 0..23) { val v = avg[h] + avg[(h + 1) % 24] + avg[(h + 2) % 24]; if (v < bv) { bv = v; best = h } }
+            String.format(Locale.GERMANY, "%02d–%02d", best, (best + 3) % 24)
+        }
+    }
     fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
     SectionCard(title = "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
@@ -453,9 +464,11 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
         } else {
             (if (cur != null) "Jetzt: " + Calc.fmt1(cur.ct) + " ct/kWh" else "Gerade kein aktueller Preis") + "\n" +
                 if (cheapest != null && dearest != null) {
-                    (if (ahead.size >= 24) "In den nächsten 24 Stunden" else "In den verfügbaren Stunden bis " + priceHourText(ahead.last(), zone).substringAfter("–").substringBefore(" Uhr") + " Uhr") +
+                    (if (ahead.size >= 24) "In den nächsten 24 Stunden" else "In den bislang vorhersehbaren Stunden bis " + priceHourText(ahead.last(), zone).substringAfter("–").substringBefore(" Uhr") + " Uhr") +
                         " am günstigsten " + dayWord(cheapest) + " " + priceHourText(cheapest, zone) + " (" + Calc.fmt1(cheapest.ct) + " ct), am teuersten " +
-                        dayWord(dearest) + " " + priceHourText(dearest, zone) + " (" + Calc.fmt1(dearest.ct) + " ct)"
+                        dayWord(dearest) + " " + priceHourText(dearest, zone) + " (" + Calc.fmt1(dearest.ct) + " ct)." +
+                        // Vor der Veröffentlichung der Preise für morgen: typisch günstige Zeit der letzten Tage und Hinweis auf die Festlegung gegen 13 Uhr
+                        (if (ahead.size < 24) typical?.let { " Erfahrungsgemäß günstig: " + it + " Uhr (Mittel der letzten Tage). Die Preise für morgen werden gegen 13 Uhr festgelegt." } ?: " Die Preise für morgen werden gegen 13 Uhr festgelegt." else "")
                 } else {
                     " "
                 }
