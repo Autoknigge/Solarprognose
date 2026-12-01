@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
@@ -1312,7 +1313,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
 fun TrendArrow(trend: Int, onClick: () -> Unit = {}) {
     val col = Color(0xFF00569D)
     val gold = Color(0xFFE8B923)
-    Canvas(Modifier.offset(x = (-14).dp).size(22.dp).clickable { onClick() }) {
+    Canvas(Modifier.offset(x = (-14).dp).requiredSize(22.dp).clickable { onClick() }) {
         val c = center
         val len = size.width * 0.40f
         val ang = Math.toRadians(-trend * 45.0)
