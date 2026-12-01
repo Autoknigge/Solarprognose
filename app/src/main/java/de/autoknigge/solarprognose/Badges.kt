@@ -59,7 +59,7 @@ fun badgeStep(util: Double, cuts: List<Double>): Int = cuts.count { util >= it }
  * wie ein Barometer bis [frac] (0..1). Zeichnung in einem 100×100-Raster.
  */
 @Composable
-fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, onClick: () -> Unit) {
+fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption: String? = null, symbolShift: androidx.compose.ui.unit.Dp = 0.dp, onClick: () -> Unit) {
     val col = if (kind == BadgeKind.SUN && state in 0..5) listOf(Color(0xFFF94001), Color(0xFFF96209), Color(0xFFF4730B), Color(0xFFF68A06), Color(0xFFED9D0B), Color(0xFFFFBD31))[state] else if (kind == BadgeKind.WIND) Color(0xFF00569D) else badgeColor(state)
     val inkArgb = LocalInk.current.toArgb()
     val f = frac.coerceIn(0f, 1f)
@@ -78,7 +78,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
         }
     }
     androidx.compose.foundation.layout.Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.offset(x = -symbolShift).size(50.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val s = size.minDimension / 100f
             fun o(x: Float, y: Float) = Offset(x * s, y * s)
@@ -253,7 +253,7 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             Canvas(Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp).size(width = 90.dp, height = 9.dp)) {
                 val w = Color(0xCCFFFFFF)
                 // Maße in dp ab Textanfang: Solar unter der Zahl in der Sonne bis über das „z“ von „derzeit“, Wind neben der Zahl bis über das „ll“ von „installierten“
-                val tail = if (kind == BadgeKind.SUN) Offset(72.dp.toPx(), -19.dp.toPx()) else Offset(74.dp.toPx(), -6.dp.toPx())
+                val tail = if (kind == BadgeKind.SUN) Offset((72.dp - symbolShift).toPx(), -19.dp.toPx()) else Offset((74.dp - symbolShift).toPx(), -6.dp.toPx())
                 val tip = Offset((if (kind == BadgeKind.SUN) 42.5f else 59f).dp.toPx(), 6.dp.toPx())
                 drawLine(w, tail, tip, strokeWidth = 1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 val ang = Math.atan2((tip.y - tail.y).toDouble(), (tip.x - tail.x).toDouble())
