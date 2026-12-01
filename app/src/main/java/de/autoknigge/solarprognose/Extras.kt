@@ -111,6 +111,14 @@ object Extras {
     }
 
     fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
+        val r = chargePlanCore(days, prices, ren, nowSec, sw) ?: return null
+        // Vor 13 Uhr stehen die Preise für morgen noch nicht fest: dann gilt immer die Nacht (ab 23 Uhr ist die Netzlast am geringsten)
+        val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
+        if (z.hour >= 13) return r
+        return ChargePlan(r.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r.tip, false, true, r.freeDay, false)
+    }
+
+    private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
         val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
@@ -153,6 +161,11 @@ object Extras {
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
+        // Preise liegen nur bis morgen vor (Börse legt sie gegen 13 Uhr fest): Mittel und Spanne dieser Stunden als Maßstab, ein deutlicher Einbruch deutet auf Überangebot
+        val pKnown = hrs.mapNotNull { priceMap[it] }
+        val pMean = if (pKnown.size >= 12) pKnown.average() else null
+        val pRange = if (pKnown.size >= 12) (pKnown.max() - pKnown.min()) else 0.0
+        var bestBlockPrice: Double? = null
         var best: String? = null
         var bestRen: Double? = null
         var bestSrc = "Wind- und Solarstrom"
@@ -161,7 +174,11 @@ object Extras {
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
-            fun value(i: Int): Double? = if (useRen) renMap[hrs[i]] else priceMap[hrs[i]]?.let { -it }
+            fun value(i: Int): Double? {
+                val p = priceMap[hrs[i]]
+                val bonus = if (p != null && pMean != null && pRange > 0.0) 40.0 * (pMean - p) / pRange else 0.0
+                return if (useRen) renMap[hrs[i]]?.plus(bonus) else p?.let { -it }
+            }
             fun dayOf(i: Int) = java.time.Instant.ofEpochSecond(hrs[i]).atZone(berlin).toLocalDate()
             val n = 4
             var bi = -1; var bs = -Double.MAX_VALUE
@@ -196,7 +213,8 @@ object Extras {
                 val wk = isWeekend(z0.toLocalDate())
                 val fw = freeWord(z0.toLocalDate())
                 val evening = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 17..19 } >= 2
-                val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0))
+                val dip = blockPrice != null && pMean != null && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
+                val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0)) || dip
                 val superSurplus = (blockRen != null && blockRen >= 85.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val night = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 23 || hh < 6 } == (hi - lo + 1)
@@ -222,6 +240,7 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to (if (night) (if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "$fw: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false, night, fw, evening)
                 }
                 bestRen = blockRen
+                bestBlockPrice = blockPrice
                 bestSrc = src
                 bestNight = night
                 bestEve = evening
@@ -229,11 +248,13 @@ object Extras {
             }
         }
         // 3) kein ordentliches Angebot (Dunkelflaute)
-        val tip = "In den nächsten Tagen wenig Wind und Sonne (Dunkelflaute): nur so viel laden wie nötig, in Kürze dann voll laden"
+        val tip = "In den nächsten Tagen wenig Wind und Sonne (Dunkelflaute" + (if (bestBlockPrice == null) ", Vorhersage ohne Marktpreise" else "") + "): nur so viel laden wie nötig, in Kürze dann voll laden"
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         // Fehlt die Anteilsprognose (Abruf gescheitert), darf nichts über Wind und Sonne behauptet werden: kein "Dunkelflaute"
         val unknown = bestRen == null
-        val low = bestRen != null && bestRen < 45.0
+        // Dunkelflaute nur, wenn die Prognose wenig Wind und Sonne zeigt UND die Preise (soweit bekannt) nicht unter dem Mittel liegen
+        val priceOk = bestBlockPrice == null || pMean == null || bestBlockPrice >= pMean
+        val low = bestRen != null && bestRen < 45.0 && priceOk
         return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)" else "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)") else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (low) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
