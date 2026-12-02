@@ -651,10 +651,10 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 val y = Color(0xFFE3B341)
                 if (gi >= 0.05) {
                     bar("ImportBilanz", "Bilanzdifferenz", true, y)
-                    Text("Bilanzdifferenz bei vorläufigen Daten: Last und Export sind rechnerisch " + Calc.fmt1(gi) + " GW höher als Erzeugung und Import. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen.", fontSize = 11.sp, color = y)
+                    Text("Bilanzdifferenz bei vorläufigen Daten: Last und Export sind rechnerisch " + Calc.fmt1(gi) + " GW höher als Erzeugung und Import. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen. Mögliche Ursache: Die angesetzte Last ist zu niedrig (die öffentliche Last enthält keinen Eigenverbrauch der Industrie).", fontSize = 11.sp, color = y)
                 } else if (ge >= 0.05) {
                     bar("ExportBilanz", "Bilanzdifferenz", true, y)
-                    Text("Bilanzdifferenz bei vorläufigen Daten: Erzeugung und Import sind rechnerisch " + Calc.fmt1(ge) + " GW höher als Last und Export. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen.", fontSize = 11.sp, color = y)
+                    Text("Bilanzdifferenz bei vorläufigen Daten: Erzeugung und Import sind rechnerisch " + Calc.fmt1(ge) + " GW höher als Last und Export. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen. Mögliche Ursache: Die angesetzte Last ist zu hoch oder die Erzeugung zu hoch geschätzt.", fontSize = 11.sp, color = y)
                 }
             }
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
