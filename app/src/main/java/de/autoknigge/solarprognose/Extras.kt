@@ -923,13 +923,13 @@ object Extras {
                 val impB = v2["ImportBilanz"]
                 val expB = v2["ExportBilanz"]
                 for (i in n until n + add) {
-                    // Bilanzlücke (Last + Speicher laden - Erzeugung - Netto-Import): rechnerisch dem Import (fehlende Produktion) oder dem Export (Überschuss) zugerechnet, gelb markiert
+                    // Bilanzdifferenz (Last + Speicher laden - Erzeugung - Netto-Import): getrennt ausgewiesen, Import/Export bleiben die gemeldeten Werte
                     fun withGap() {
                         val l0 = at(loadFc, t2[i])?.takeIf { it > 1000.0 } ?: return
                         var gen0 = 0.0
                         for (g in MIX_GROUPS) gen0 += v2[g]?.get(i) ?: 0.0
                         val gap = l0 - gen0 + (v2["PumpLaden"]?.get(i) ?: 0.0) + (v2["BattLaden"]?.get(i) ?: 0.0) - (imp[i] - exp[i])
-                        if (gap >= 0) { imp[i] += gap; impB?.set(i, gap); expB?.set(i, 0.0) } else { exp[i] += -gap; expB?.set(i, -gap); impB?.set(i, 0.0) }
+                        if (gap >= 0) { impB?.set(i, gap); expB?.set(i, 0.0) } else { expB?.set(i, -gap); impB?.set(i, 0.0) }
                     }
                     val ph = phys?.floorEntry(t2[i])?.takeIf { t2[i] - it.key <= 3600L }
                     if (ph != null) { imp[i] = ph.value[0]; exp[i] = ph.value[1]; impB?.set(i, 0.0); expB?.set(i, 0.0); withGap(); usedPhys = true; continue }
@@ -940,7 +940,7 @@ object Extras {
                     var gen = 0.0
                     for (g in MIX_GROUPS) gen += v2[g]?.get(i) ?: 0.0
                     val net = ld - gen + (v2["PumpLaden"]?.get(i) ?: 0.0) + (v2["BattLaden"]?.get(i) ?: 0.0)
-                    if (net >= 0) { imp[i] = net; exp[i] = 0.0; impB?.set(i, net) } else { imp[i] = 0.0; exp[i] = -net; impB?.set(i, 0.0) }
+                    if (net >= 0) { imp[i] = net; exp[i] = 0.0; impB?.set(i, 0.0) } else { imp[i] = 0.0; exp[i] = -net; impB?.set(i, 0.0) }
                 }
             }
         }

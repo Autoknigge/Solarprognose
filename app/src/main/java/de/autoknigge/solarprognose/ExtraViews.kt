@@ -550,7 +550,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         }
         Text(head + " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW" + (series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { " · Last (öffentlich, ohne Eigenverbrauch) " + Calc.fmt1(it / 1000.0) + " GW" } ?: "") + " (Prozent = Anteil an der Erzeugung)", fontSize = 12.sp, color = LocalMuted.current)
         val top = MIX_GROUPS_UI.maxOf { avg(it) / prod * 100.0 }.coerceAtLeast(1.0)
-        @Composable fun bar(name: String, label: String, gwOnly: Boolean = false) {
+        @Composable fun bar(name: String, label: String, gwOnly: Boolean = false, tint: Color? = null) {
             val pct = avg(name) / prod * 100.0
             val w = ((pct / top) * 0.78).toFloat().coerceIn(0.01f, 0.78f)
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -584,16 +584,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    val zus = if (name == "Import") avg("ImportBilanz") else if (name == "Export") avg("ExportBilanz") else 0.0
-                    val tot = avg(name)
-                    if (zus > 1.0 && tot > 0.0) {
-                        // Rechnerisch ergänzter Teil des Imports (Bilanzlücke) gelb
-                        val fz = (zus / tot).toFloat().coerceIn(0.02f, 0.98f)
-                        Row(Modifier.weight(w).height(22.dp)) {
-                            Box(Modifier.weight(1f - fz).fillMaxHeight().background(colors[name] ?: Color.Gray))
-                            Box(Modifier.weight(fz).fillMaxHeight().background(Color(0xFFE3B341)))
-                        }
-                    } else Box(Modifier.weight(w).height(22.dp).background(colors[name] ?: Color.Gray))
+                    Box(Modifier.weight(w).height(22.dp).background(tint ?: colors[name] ?: Color.Gray))
                     Text(if (gwOnly) Calc.fmt2(avg(name) / 1000.0) + " GW" else Calc.fmt1(pct) + " % · " + Calc.fmt1(avg(name) / 1000.0) + " GW", fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
                     Box(Modifier.weight((1f - w).coerceAtLeast(0.01f)))
                 }
@@ -657,8 +648,14 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             run {
                 val gi = avg("ImportBilanz") / 1000.0
                 val ge = avg("ExportBilanz") / 1000.0
-                if (gi >= 0.05) Text("Es fehlen rechnerisch " + Calc.fmt1(gi) + " GW in der Stromproduktion, die den Angaben zum Import zugerechnet werden (gelb).", fontSize = 11.sp, color = Color(0xFFE3B341))
-                else if (ge >= 0.05) Text("Es gibt einen rechnerischen Überschuss von " + Calc.fmt1(ge) + " GW in der Stromproduktion, der dem Export zugerechnet wird (gelb).", fontSize = 11.sp, color = Color(0xFFE3B341))
+                val y = Color(0xFFE3B341)
+                if (gi >= 0.05) {
+                    bar("ImportBilanz", "Bilanzdifferenz", true, y)
+                    Text("Bilanzdifferenz bei vorläufigen Daten: Last und Export sind rechnerisch " + Calc.fmt1(gi) + " GW höher als Erzeugung und Import. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen.", fontSize = 11.sp, color = y)
+                } else if (ge >= 0.05) {
+                    bar("ExportBilanz", "Bilanzdifferenz", true, y)
+                    Text("Bilanzdifferenz bei vorläufigen Daten: Erzeugung und Import sind rechnerisch " + Calc.fmt1(ge) + " GW höher als Last und Export. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen.", fontSize = 11.sp, color = y)
+                }
             }
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
