@@ -264,8 +264,8 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             }
         }
         Text(caption, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F2), lineHeight = 11.sp, maxLines = 1, softWrap = false,
-            textAlign = if (left) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = if (left) Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp) else Modifier)
+            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+            modifier = if (left) Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-44).dp) else Modifier.wrapContentWidth(androidx.compose.ui.Alignment.Start, unbounded = true).offset(x = (-34).dp))
     }
     }
 }
