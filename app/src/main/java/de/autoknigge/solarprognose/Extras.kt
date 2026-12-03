@@ -1217,7 +1217,7 @@ object Extras {
         r
     }
 
-    class GasStorage(val full: Double, val avg: Double?, val date: String)
+    class GasStorage(val full: Double, val avg: Double?, val date: String, val delta: Double? = null)
 
     private var gasCache: Pair<Long, GasStorage>? = null
 
@@ -1250,6 +1250,16 @@ object Extras {
             if (best == null || dt.isAfter(best)) { best = dt; full = f }
         }
         val bd = best ?: return@withContext null
+        // Veränderung zum Vortag in Prozentpunkten: Wert des Vortags aus denselben Daten, sonst das Trend-Feld von AGSI+
+        var delta: Double? = null
+        for (i in 0 until cur.length()) {
+            val o = cur.getJSONObject(i)
+            if (LocalDate.parse(o.getString("gasDayStart")) == bd.minusDays(1)) delta = o.optString("full").toDoubleOrNull()?.let { full - it }
+        }
+        if (delta == null) for (i in 0 until cur.length()) {
+            val o = cur.getJSONObject(i)
+            if (LocalDate.parse(o.getString("gasDayStart")) == bd) delta = o.optString("trend").toDoubleOrNull()
+        }
         val past = ArrayList<Double>()
         for (n in 1..5) {
             try {
@@ -1260,7 +1270,7 @@ object Extras {
             } catch (e: Exception) {
             }
         }
-        val g = GasStorage(full, if (past.size >= 3) past.average() else null, bd.toString())
+        val g = GasStorage(full, if (past.size >= 3) past.average() else null, bd.toString(), delta)
         gasCache = System.currentTimeMillis() to g
         g
     }

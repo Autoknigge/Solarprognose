@@ -580,7 +580,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         Spacer(Modifier.width(8.dp))
                         val diff = gas.avg?.let { gas.full - it }
                         val st = when { diff == null -> -1; diff >= 0.0 -> 5; diff >= -15.0 -> 3; else -> 1 }
-                        GaugeBadge(BadgeKind.TANK, (gas.full / 100.0).toFloat().coerceIn(0f, 1f), st, Calc.fmt0(gas.full) + "%", "Füllstand") { showGas = !showGas }
+                        GaugeBadge(BadgeKind.TANK, (gas.full / 100.0).toFloat().coerceIn(0f, 1f), st, Calc.fmt0(gas.full) + "%", (gas.delta?.let { (if (it >= 0) "+" else "−") + Calc.fmt1(Math.abs(it)) + " % " } ?: "") + "Füllstand") { showGas = !showGas }
                     }
                 }
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -601,7 +601,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             if (name == "Erdgas" && gas != null && showGas) {
                 Text(
                     "Gasspeicher Deutschland: " + Calc.fmt1(gas.full) + " % gefüllt (Stand " + gas.date.substring(8, 10) + "." + gas.date.substring(5, 7) + ".)" +
-                        (gas.avg?.let { ", Durchschnitt der letzten 5 Jahre zu dieser Zeit " + Calc.fmt1(it) + " %" } ?: "") + ". Quelle: GIE AGSI+",
+                        (gas.delta?.let { ", zum Vortag " + (if (it >= 0) "+" else "−") + Calc.fmt1(Math.abs(it)) + " Prozentpunkte" } ?: "") + (gas.avg?.let { ", Durchschnitt der letzten 5 Jahre zu dieser Zeit " + Calc.fmt1(it) + " %" } ?: "") + ". Quelle: GIE AGSI+",
                     fontSize = 11.sp, color = LocalMuted.current, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
             }
