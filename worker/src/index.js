@@ -136,14 +136,62 @@ function berlinDate(offsetDays) {
 }
 
 // Börsenstrompreise (Day-Ahead) von Energy-Charts, Fraunhofer ISE. Heute und morgen, falls schon veröffentlicht.
-async function prices(url, ctx) {
+async function prices(url, ctx, env) {
   const bzn = url.searchParams.get("bzn") || "DE-LU";
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
   const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices2/${bzn}/${start}`, PRICES_TTL, () =>
-    upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`)
-  );
+  return cached(ctx, `https://cache.invalid/prices3/${bzn}/${start}`, PRICES_TTL, async () => {
+    const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
+    if (up.error || !env || !env.ENTSOE_TOKEN) return up;
+    try {
+      const d = JSON.parse(up.text);
+      const ts = d.unix_seconds || [];
+      const last = ts.length ? ts[ts.length - 1] : 0;
+      const lastDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(last * 1000));
+      if (last && lastDay >= berlinDate(1)) return up; // morgen schon vorhanden
+      const dom = bzn === "AT" ? "10YAT-APG------L" : "10Y1001A1001A82H";
+      const ymd = (s) => s.replace(/-/g, "") + "0000";
+      const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A44` +
+        `&in_Domain=${dom}&out_Domain=${dom}&periodStart=${ymd(berlinDate(-1))}&periodEnd=${ymd(berlinDate(3))}`;
+      const r = await fetch(u, { headers: { "user-agent": "solarprognose-worker" } });
+      if (!r.ok) return up; // 400 = noch nichts veröffentlicht
+      const xml = await r.text();
+      const add = new Map();
+      for (const t of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
+        for (const per of t.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
+          const st = /<start>([^<]+)<\/start>/.exec(per);
+          const rs = /<resolution>PT(\d+)M<\/resolution>/.exec(per);
+          if (!st || !rs) continue;
+          const t0 = Date.parse(st[1].length === 17 ? st[1].replace("Z", ":00Z") : st[1]) / 1000;
+          const step = Number(rs[1]) * 60;
+          let prev = null;
+          const pts = {};
+          for (const pt of per.match(/<Point>[\s\S]*?<\/Point>/g) || []) {
+            const pos = /<position>(\d+)<\/position>/.exec(pt);
+            const q = /<price\.amount>([-\d.]+)<\/price\.amount>/.exec(pt);
+            if (pos && q) pts[Number(pos[1])] = Number(q[1]);
+          }
+          const en = /<end>([^<]+)<\/end>/.exec(per);
+          const te = en ? Date.parse(en[1].length === 17 ? en[1].replace("Z", ":00Z") : en[1]) / 1000 : 0;
+          const n = te > t0 ? Math.round((te - t0) / step) : Math.max(0, ...Object.keys(pts).map(Number));
+          for (let i = 1; i <= n; i++) {
+            if (pts[i] !== undefined) prev = pts[i]; // ENTSO-E lässt gleiche Folgewerte aus
+            if (prev === null) continue;
+            const tt = t0 + (i - 1) * step;
+            if (tt > last) add.set(tt, prev);
+          }
+        }
+      }
+      if (!add.size) return up;
+      const keys = [...add.keys()].sort((a, b) => a - b);
+      d.unix_seconds = ts.concat(keys);
+      d.price = (d.price || []).concat(keys.map((k) => add.get(k)));
+      return { text: JSON.stringify(d) };
+    } catch (e) {
+      return up;
+    }
+  });
 }
 
 // Strommix (Energy-Charts, Fraunhofer ISE): nur erlaubte Abrufe, gemeinsamer Zwischenspeicher für alle Nutzer.
@@ -524,7 +572,7 @@ export default {
     if (url.pathname === "/search") return search(url, env, ctx);
     if (url.pathname === "/yearly") return yearly(url, ctx);
     if (url.pathname === "/xb") return xb(url, env, ctx);
-    if (url.pathname === "/prices") return prices(url, ctx);
+    if (url.pathname === "/prices") return prices(url, ctx, env);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });
     return json({ error: "not_found" }, 404);
