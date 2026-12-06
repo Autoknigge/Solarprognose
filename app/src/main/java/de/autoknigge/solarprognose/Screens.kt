@@ -146,6 +146,7 @@ fun SectionCard(
     inkColor: androidx.compose.ui.graphics.Color = Ink,
     mutedColor: androidx.compose.ui.graphics.Color = Muted,
     darken: Float = 0.45f,
+    brush: androidx.compose.ui.graphics.Brush? = null,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -153,7 +154,7 @@ fun SectionCard(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(cardBrush(bg, darken))
+            .background(brush ?: cardBrush(bg, darken))
             .border(1.dp, borderColor, shape)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)

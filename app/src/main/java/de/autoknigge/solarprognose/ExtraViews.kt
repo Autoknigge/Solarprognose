@@ -461,7 +461,8 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     }
     fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
-    SectionCard(title = if (useSur) "Strompreis inkl. Aufschläge (ct/kWh)" else "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
+    SectionCard(title = if (useSur) "Strompreis inkl. Aufschläge (ct/kWh)" else "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = Color(0xFFE8B923), inkColor = Color.Black, mutedColor = Color(0xFF1A1A1A),
+        brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913))) {
         if (surInfo && sur != null) androidx.compose.material3.AlertDialog(
             onDismissRequest = { surInfo = false },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { surInfo = false }) { Text("Schließen") } },
@@ -513,8 +514,12 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     " "
                 }
         }
-        Text(text, fontSize = 12.5.sp, color = Muted, lineHeight = 17.sp)
-        PriceChart(prices = prices, nowSec = nowSec, selected = sel, onSelect = { sel = it })
+        Text(text, fontSize = 12.5.sp, color = Color(0xFF111111), lineHeight = 17.sp)
+        PriceChart(
+            prices = prices, nowSec = nowSec, selected = sel, onSelect = { sel = it },
+            ink = Color.Black, muted = Color(0xFF1A1A1A), grid = Color(0x33000000), axis = Color(0x99000000),
+            barLow = Color(0xFF1E7A45), barHigh = Color(0xFF8E1B10)
+        )
         Text(
             (if (!hasTomorrow) "Die Preise für morgen veröffentlicht die Börse gegen 13 Uhr. " else "") +
                 (if (useSur && sur != null)
@@ -525,7 +530,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     val tage = arrayOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
                     " Daten vorhanden bis " + tage[ez.dayOfWeek.value - 1] + " " + String.format(Locale.GERMANY, "%02d.%02d., %02d:%02d Uhr", ez.dayOfMonth, ez.monthValue, ez.hour, ez.minute) + "."
                 } ?: ""),
-            fontSize = 11.5.sp, color = Muted, lineHeight = 16.sp
+            fontSize = 11.5.sp, color = Color(0xFF1A1A1A), lineHeight = 16.sp
         )
     }
 }

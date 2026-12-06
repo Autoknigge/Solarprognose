@@ -412,9 +412,15 @@ fun PriceChart(
     selected: Int?,
     onSelect: (Int?) -> Unit,
     modifier: Modifier = Modifier
-) {
+,
+    ink: Color = Ink,
+    muted: Color = Muted,
+    grid: Color = GridColor,
+    axis: Color = AxisColor,
+    barLow: Color = Color(0xFF6FCF97),
+    barHigh: Color = TodayOrange) {
     val density = LocalDensity.current
-    val paints = remember(density) { ChartPaints(with(density) { 10.sp.toPx() }, with(density) { 11.sp.toPx() }) }
+    val paints = remember(density, ink, muted) { ChartPaints(with(density) { 10.sp.toPx() }, with(density) { 11.sp.toPx() }, ink, muted) }
     val zone = remember { ZoneId.of("Europe/Berlin") }
     val n = prices.size
     val colW = 10.dp
@@ -475,7 +481,7 @@ fun PriceChart(
                 var g = bot
                 while (g <= top + 0.001) {
                     drawLine(
-                        color = if (Math.abs(g) < 1e-9) AxisColor else GridColor,
+                        color = if (Math.abs(g) < 1e-9) axis else grid,
                         start = Offset(0f, yOf(g)), end = Offset(w, yOf(g)), strokeWidth = 1.dp.toPx()
                     )
                     g += step
@@ -486,19 +492,19 @@ fun PriceChart(
                     val x = band * i + gap
                     val y = yOf(p.ct)
                     val t = ((p.ct - lo) / span).toFloat()
-                    val c0 = androidx.compose.ui.graphics.lerp(Color(0xFF6FCF97), TodayOrange, t)
+                    val c0 = androidx.compose.ui.graphics.lerp(barLow, barHigh, t)
                     val c = if (selected == null || selected == i) c0 else c0.copy(alpha = 0.55f)
                     val topY = minOf(y, zeroY)
                     val hh = maxOf(Math.abs(zeroY - y), 1f)
                     drawRect(color = c, topLeft = Offset(x, topY), size = Size(bw, hh))
                     if (nowSec >= p.start && nowSec < p.start + 3600) {
-                        drawRect(color = Ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
+                        drawRect(color = ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
                     }
                     val z = Instant.ofEpochSecond(p.start).atZone(zone)
                     if (z.hour % 6 == 0) nativeCanvas.drawText(z.hour.toString(), x + bw / 2, base + 14.dp.toPx(), paints.tickCenter)
                     if (z.hour == 0 && i > 0) {
                         drawLine(
-                            color = AxisColor, start = Offset(x - gap, mt.toPx()), end = Offset(x - gap, base),
+                            color = axis, start = Offset(x - gap, mt.toPx()), end = Offset(x - gap, base),
                             strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
                         )
                     }
