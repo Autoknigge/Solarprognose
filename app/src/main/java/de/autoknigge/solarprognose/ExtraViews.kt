@@ -482,18 +482,18 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
             }
         )
         if (sur != null && sur.netCt > 0.0) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Spotpreis" to false, "incl. Aufschlägen" to true).forEach { (label, v) ->
                     val on = withSur == v
                     Box(
                         Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.Black else Color(0x14000000))
-                            .clickable { withSur = v; sel = null }.padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) { Text(label, fontSize = 12.sp, color = if (on) Color.White else Color.Black, fontWeight = FontWeight.SemiBold) }
+                            .clickable { withSur = v; sel = null }.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) { Text(label, maxLines = 1, softWrap = false, fontSize = 12.sp, color = if (on) Color.White else Color.Black, fontWeight = FontWeight.SemiBold) }
                 }
                 Box(
                 Modifier.clip(RoundedCornerShape(50)).background(Color(0x14000000)).clickable { surInfo = true }
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) { Text("Aufschlag?", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) { Text("Aufschlag?", maxLines = 1, softWrap = false, fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold) }
             }
         }
         val s = sel

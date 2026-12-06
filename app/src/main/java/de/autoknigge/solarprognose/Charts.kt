@@ -443,13 +443,14 @@ fun PriceChart(
     val maxV = maxOf(1.0, hi, scaleMax ?: 0.0)
     val minV = minOf(0.0, lo, scaleMin ?: 0.0)
     var step = 1.0
-    for (st in doubleArrayOf(1.0, 2.0, 5.0, 10.0, 20.0, 50.0)) {
+    for (st in doubleArrayOf(1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0)) {
         step = st
         if ((maxV - minV) / st <= 5) break
     }
-    val top = Math.ceil(maxV / step) * step
+    // Bei großen Schritten darf der höchste Balken die oberste Linie leicht überragen (bis ca. 10 ct), statt die Skala weit aufzuspannen
+    val top = Math.ceil(maxV / step - (if (step >= 10.0) 0.4 else 0.0)) * step
     val bot = Math.floor(minV / step) * step
-    val mt = 10.dp
+    val mt = 16.dp
     val mb = 36.dp
 
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth()) {
