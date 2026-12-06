@@ -519,8 +519,8 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
         val fullMin = if (sur != null && sur.netCt > 0.0) spot.minOfOrNull { (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0) } else null
         PriceChart(
             modifier = Modifier.layout { m, c ->
-                val e = 12.dp.roundToPx() // ca. 2 mm je Seite
-                val pl = m.measure(c.copy(minWidth = c.maxWidth + 2 * e, maxWidth = c.maxWidth + 2 * e))
+                val e = 12.dp.roundToPx() // ca. 2 mm nach links
+                val pl = m.measure(c.copy(minWidth = c.maxWidth + e, maxWidth = c.maxWidth + e))
                 layout(c.maxWidth, pl.height) { pl.place(-e, 0) }
             },
             scaleMax = fullMax, scaleMin = fullMin,
