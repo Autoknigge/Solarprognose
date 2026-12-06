@@ -661,12 +661,33 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }
         if (n > 1) {
-            androidx.compose.material3.Slider(
-                value = (s ?: (n - 1)).toFloat(),
-                onValueChange = { sel = it.toInt().coerceIn(0, n - 1) },
-                valueRange = 0f..(n - 1).toFloat(),
-                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color(0xFFE3B341), activeTrackColor = Color(0xFFE3B341), inactiveTrackColor = Color(0xFF3A3A3A))
-            )
+            val gelb = Color(0xFFE3B341)
+            val frac = ((s ?: (n - 1)).toFloat() / (n - 1).toFloat()).coerceIn(0f, 1f)
+            val gelbGroesser = frac >= 0.5f
+            val zeitText = if (s == null) "" else {
+                val zz = Instant.ofEpochSecond(series.t[s.coerceIn(0, n - 1)]).atZone(zone)
+                when (range) {
+                    0 -> String.format(Locale.GERMANY, "%02d:%02d Uhr", zz.hour, zz.minute)
+                    1 -> String.format(Locale.GERMANY, "%02d.%02d. %02d:%02d Uhr", zz.dayOfMonth, zz.monthValue, zz.hour, zz.minute)
+                    else -> String.format(Locale.GERMANY, "%02d.%02d.%d", zz.dayOfMonth, zz.monthValue, zz.year)
+                }
+            }
+            Box(Modifier.fillMaxWidth()) {
+                androidx.compose.material3.Slider(
+                    value = (s ?: (n - 1)).toFloat(),
+                    onValueChange = { sel = it.toInt().coerceIn(0, n - 1) },
+                    valueRange = 0f..(n - 1).toFloat(),
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = gelb, activeTrackColor = gelb, inactiveTrackColor = Color(0xFF3A3A3A))
+                )
+                if (zeitText.isNotEmpty()) Row(Modifier.matchParentSize().padding(horizontal = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Box(Modifier.weight(frac.coerceAtLeast(0.001f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        if (gelbGroesser) Text(zeitText, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
+                    }
+                    Box(Modifier.weight((1f - frac).coerceAtLeast(0.001f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        if (!gelbGroesser) Text(zeitText, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = gelb, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     if (s == null) "Schieber: einzelnen Zeitpunkt wählen" else "Durchschnitt der Ansicht anzeigen",
