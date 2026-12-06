@@ -430,8 +430,12 @@ private fun priceHourText(p: PriceHour, zone: ZoneId): String {
 }
 
 @Composable
-fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
+fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     var sel by remember { mutableStateOf<Int?>(null) }
+    var withSur by remember { mutableStateOf(true) }
+    val sur = Extras.surcharge
+    val useSur = withSur && sur != null && sur.netCt > 0.0
+    val prices = if (useSur && sur != null) spot.map { PriceHour(it.start, (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) } else spot
     val zone = remember { ZoneId.of("Europe/Berlin") }
     val today = LocalDate.now(zone)
     fun dateOf(p: PriceHour): LocalDate = Instant.ofEpochSecond(p.start).atZone(zone).toLocalDate()
@@ -456,12 +460,24 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
     }
     fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
-    SectionCard(title = "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
+    SectionCard(title = if (useSur) "Strompreis inkl. Aufschläge (ct/kWh)" else "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
+        if (sur != null && sur.netCt > 0.0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Mit Aufschlägen" to true, "Nur Börse" to false).forEach { (label, v) ->
+                    val on = withSur == v
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Color(0xFF111111) else Color(0x14000000))
+                            .clickable { withSur = v; sel = null }.padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) { Text(label, fontSize = 12.sp, color = if (on) Color.White else Color(0xFF111111), fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
         val s = sel
         val text = if (s != null && s < prices.size) {
             val p = prices[s]
             val d = dateOf(p).toString()
-            Calc.weekday(d) + " " + Calc.dm(d) + ", " + priceHourText(p, zone) + "\n" + Calc.fmt1(p.ct) + " ct/kWh"
+            Calc.weekday(d) + " " + Calc.dm(d) + ", " + priceHourText(p, zone) + "\n" + Calc.fmt1(p.ct) + " ct/kWh" +
+                (if (useSur && sur != null) " (Börse " + Calc.fmt1(spot[s].ct) + " + Aufschläge " + Calc.fmt1(sur.netCt) + ", dazu " + Calc.fmt0(sur.vat) + " % MwSt)" else "")
         } else {
             (if (cur != null) "Jetzt: " + Calc.fmt1(cur.ct) + " ct/kWh" else "Gerade kein aktueller Preis") + "\n" +
                 if (cheapest != null && dearest != null) {
@@ -478,7 +494,9 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
         PriceChart(prices = prices, nowSec = nowSec, selected = sel, onSelect = { sel = it })
         Text(
             (if (!hasTomorrow) "Die Preise für morgen veröffentlicht die Börse gegen 13 Uhr. " else "") +
-                "Netto-Börsenpreis (Day-Ahead, Gebotszone DE-LU) ohne Steuern, Abgaben und Netzentgelte." +
+                (if (useSur && sur != null)
+                "Börsenpreis (Day-Ahead, DE-LU) plus durchschnittliche Aufschläge für Haushalte (" + Calc.fmt1(sur.netCt) + " ct/kWh: Netzentgelt, Konzessionsabgabe, Umlagen, Stromsteuer; Quelle " + sur.source + ") plus " + Calc.fmt0(sur.vat) + " % MwSt. Nicht enthalten: Vertriebskosten und Marge des Stromanbieters; dein tatsächlicher Preis weicht deshalb ab."
+            else "Netto-Börsenpreis (Day-Ahead, Gebotszone DE-LU) ohne Steuern, Abgaben und Netzentgelte.") +
                 (prices.lastOrNull()?.let { lp ->
                     val ez = Instant.ofEpochSecond(lp.start + 3600).atZone(ZoneId.of("Europe/Berlin"))
                     val tage = arrayOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")

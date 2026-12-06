@@ -141,7 +141,33 @@ async function prices(url, ctx, env) {
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
   const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices3/${bzn}/${start}`, PRICES_TTL, async () => {
+  return cached(ctx, `https://cache.invalid/prices4/${bzn}/${start}`, PRICES_TTL, async () => {
+    const r = await pricesBase(bzn, start, end, env);
+    if (r.error) return r;
+    try {
+      const d = JSON.parse(r.text);
+      d.surcharge = SURCHARGE;
+      return { text: JSON.stringify(d) };
+    } catch (e) {
+      return r;
+    }
+  });
+}
+
+// Durchschnittliche Aufschläge auf den Börsenpreis für Haushalte (ct/kWh netto). Gilt nur für das genannte Jahr, zum Jahreswechsel aktualisieren.
+// Quelle: BDEW-Strompreisanalyse 08/2026 (Haushalt, 3.500 kWh/Jahr). Ohne Beschaffung, Vertrieb und Marge des Anbieters.
+const SURCHARGE = {
+  year: 2026,
+  netzentgelt: 9.24,
+  konzession: 1.666,
+  umlagen: 2.946, // Offshore 0,941 + KWKG 0,446 + Aufschlag besondere Netznutzung 1,559
+  stromsteuer: 2.05,
+  vat: 19,
+  source: "BDEW-Strompreisanalyse 08/2026",
+};
+
+async function pricesBase(bzn, start, end, env) {
+  {
     const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
     if (!env || !env.ENTSOE_TOKEN) return up;
     try {
@@ -191,7 +217,7 @@ async function prices(url, ctx, env) {
     } catch (e) {
       return up;
     }
-  });
+  }
 }
 
 // Strommix (Energy-Charts, Fraunhofer ISE): nur erlaubte Abrufe, gemeinsamer Zwischenspeicher für alle Nutzer.

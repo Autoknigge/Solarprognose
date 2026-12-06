@@ -12,6 +12,9 @@ import java.util.Locale
 /** Börsenpreis einer Stunde in ct/kWh netto. [start] ist der Stundenanfang in Sekunden seit 1970. */
 data class PriceHour(val start: Long, val ct: Double)
 
+/** Durchschnittliche Aufschläge auf den Börsenpreis (ct/kWh netto) und Mehrwertsteuer in Prozent, vom Server. */
+data class Surcharge(val year: Int, val netCt: Double, val vat: Double, val source: String)
+
 /** Monatswerte je kWp und Beschriftung der Datenbasis. */
 data class YearData(val perKwp: List<Double>, val label: String)
 
@@ -465,8 +468,17 @@ object Extras {
     }
 
     /** Fasst Viertelstundenwerte zu Stundenmittel zusammen. EUR/MWh geteilt durch 10 ergibt ct/kWh. Ab vorgestern 0 Uhr. */
+    @Volatile var surcharge: Surcharge? = null
+
     fun parsePrices(json: String): List<PriceHour> {
         val o = JSONObject(json)
+        o.optJSONObject("surcharge")?.let { sc ->
+            surcharge = Surcharge(
+                sc.optInt("year"),
+                sc.optDouble("netzentgelt") + sc.optDouble("konzession") + sc.optDouble("umlagen") + sc.optDouble("stromsteuer"),
+                sc.optDouble("vat", 19.0), sc.optString("source")
+            )
+        }
         val t = o.getJSONArray("unix_seconds")
         val pr = o.getJSONArray("price")
         val dayStart = LocalDate.now(berlin).minusDays(2).atStartOfDay(berlin).toEpochSecond()
