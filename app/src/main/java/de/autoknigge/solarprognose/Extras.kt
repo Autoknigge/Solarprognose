@@ -270,8 +270,11 @@ object Extras {
         val bs0 = bestStart
         if (!unknown && best != null && bs0 != null && bs0 - nowSec > 12 * 3600L && !bestNight) {
             val nightWin = if (nowHour >= 23 || nowHour < 6) "jetzt bis 06 Uhr" else "heute 23–06 Uhr"
-            val fwT = freeWord(today)
-            val why = if (isWeekend(today)) (if (fwT == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet"
+            // Nacht ohne Industrie: Beginn Freitag, Samstag oder Sonntag um 23 Uhr (drei Nächte pro Woche), ebenso Feiertag und der Abend davor
+            val nd = if (nowHour < 6) today.minusDays(1) else today
+            val freeNight = nd.dayOfWeek.value >= 5 || isHoliday(nd) || isHoliday(nd.plusDays(1))
+            val fwT = if (nd.dayOfWeek.value >= 5) "Wochenende" else "Feiertag"
+            val why = if (freeNight) (if (fwT == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet"
                 else if (low) "Wenig Wind und Sonne, aber geringe nächtliche Last (Industrie steht): das Netz wird durch deinen Ladevorgang etwas stärker belastet"
                 else "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur leicht zusätzlich belastet"
             return ChargePlan(solarRes, nightWin to why, if (dark) tip else null, false, true, fwT, false)
