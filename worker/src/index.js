@@ -143,9 +143,9 @@ async function prices(url, ctx, env) {
   const end = berlinDate(2);
   return cached(ctx, `https://cache.invalid/prices3/${bzn}/${start}`, PRICES_TTL, async () => {
     const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
-    if (up.error || !env || !env.ENTSOE_TOKEN) return up;
+    if (!env || !env.ENTSOE_TOKEN) return up;
     try {
-      const d = JSON.parse(up.text);
+      const d = up.error ? { unix_seconds: [], price: [], unit: "EUR/MWh" } : JSON.parse(up.text);
       const ts = d.unix_seconds || [];
       const last = ts.length ? ts[ts.length - 1] : 0;
       const lastDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(last * 1000));
