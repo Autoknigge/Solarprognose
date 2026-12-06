@@ -100,7 +100,7 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null)
 
     /** Bundesweite gesetzliche Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Himmelfahrt, Pfingstmontag, 3. Oktober, 25./26. Dezember). */
     fun isHoliday(d: LocalDate): Boolean {
@@ -117,18 +117,22 @@ object Extras {
     }
 
     fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
-        val r = chargePlanCore(days, prices, ren, nowSec, sw) ?: return null
+        // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
+        val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24) ?: return null
+        val far = chargePlanCore(days, prices, ren, nowSec, sw, 72)
+        val altGrid = far?.takeIf { it.gridGood && it.grid != null && it.grid.first != r0.grid?.first }?.grid
         // Vor 13 Uhr stehen die Preise für morgen noch nicht fest: dann gilt immer die Nacht (ab 23 Uhr ist die Netzlast am geringsten)
         val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
-        if (z.hour >= 13) return r
-        return ChargePlan(r.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r.tip, false, true, r.freeDay, false)
+        if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid)
+        return ChargePlan(r0.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r0.tip, false, true, r0.freeDay, false, altGrid)
     }
 
-    private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
+    private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, horizonH: Int = 72): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
         val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
-        val horizonEnd = nowSec + 72 * 3600L
+        val horizonEnd = nowSec + horizonH * 3600L
+        val solarEnd = nowSec + 72 * 3600L
         fun label(d: LocalDate): String = when (java.time.temporal.ChronoUnit.DAYS.between(today, d)) {
             0L -> "heute"; 1L -> "morgen"; 2L -> "übermorgen"
             else -> listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.dayOfWeek.value - 1]
@@ -145,7 +149,7 @@ object Extras {
 
         // 1) eigene Anlage
         var solarRes: Pair<String, String>? = null
-        for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < horizonEnd }.sortedBy { it.date }) {
+        for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < solarEnd }.sortedBy { it.date }) {
             if (d.kwh < 25.0 || d.hours.isEmpty()) continue
             val mx = d.hours.maxOf { it.power }
             if (mx <= 0.0) continue
