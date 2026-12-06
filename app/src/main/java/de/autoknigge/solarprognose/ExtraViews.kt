@@ -433,6 +433,7 @@ private fun priceHourText(p: PriceHour, zone: ZoneId): String {
 fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     var sel by remember { mutableStateOf<Int?>(null) }
     var withSur by remember { mutableStateOf(true) }
+    var surInfo by remember { mutableStateOf(false) }
     val sur = Extras.surcharge
     val useSur = withSur && sur != null && sur.netCt > 0.0
     val prices = if (useSur && sur != null) spot.map { PriceHour(it.start, (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) } else spot
@@ -461,6 +462,24 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
     SectionCard(title = if (useSur) "Strompreis inkl. Aufschläge (ct/kWh)" else "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = CardPriceLine) {
+        if (surInfo && sur != null) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { surInfo = false },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { surInfo = false }) { Text("Schließen") } },
+            title = { Text("Wie der Aufschlag entsteht") },
+            text = {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Der Börsenpreis ist nur ein Teil dessen, was Haushalte zahlen. Dazu kommen feste Posten je kWh (netto, Durchschnitt für Haushalte, Stand ${sur.year}):", fontSize = 13.sp)
+                    Text("• Netzentgelte: " + Calc.fmt2(sur.netz) + " ct – Betrieb und Ausbau der Stromnetze. Je nach Netzbetreiber unterschiedlich, hier der Bundesdurchschnitt.", fontSize = 13.sp)
+                    Text("• Konzessionsabgabe: " + Calc.fmt2(sur.konz) + " ct – Entgelt an die Gemeinde für die Leitungswege.", fontSize = 13.sp)
+                    Text("• Umlagen: " + Calc.fmt2(sur.umlagen) + " ct – Offshore-Netzumlage 0,94, KWKG-Umlage 0,45 und Aufschlag für besondere Netznutzung 1,56.", fontSize = 13.sp)
+                    Text("• Stromsteuer: " + Calc.fmt2(sur.steuer) + " ct.", fontSize = 13.sp)
+                    Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct. Darauf kommen " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer, und zwar auf Börsenpreis und Aufschläge zusammen.", fontSize = 13.sp)
+                    val c = spot.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
+                    if (c != null) Text("Beispiel jetzt: (" + Calc.fmt2(c.ct) + " + " + Calc.fmt2(sur.netCt) + ") × " + String.format(Locale.GERMANY, "%.2f", 1.0 + sur.vat / 100.0) + " = " + Calc.fmt2((c.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) + " ct/kWh.", fontSize = 13.sp)
+                    Text("Nicht enthalten sind Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab. Quelle: " + sur.source + ".", fontSize = 13.sp)
+                }
+            }
+        )
         if (sur != null && sur.netCt > 0.0) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Mit Aufschlägen" to true, "Nur Börse" to false).forEach { (label, v) ->
@@ -471,6 +490,10 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     ) { Text(label, fontSize = 12.sp, color = if (on) Color.White else Color(0xFF111111), fontWeight = FontWeight.SemiBold) }
                 }
             }
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(Color(0x14000000)).clickable { surInfo = true }
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) { Text("Wie entsteht der Aufschlag?", fontSize = 12.sp, color = Color(0xFF111111), fontWeight = FontWeight.SemiBold) }
         }
         val s = sel
         val text = if (s != null && s < prices.size) {

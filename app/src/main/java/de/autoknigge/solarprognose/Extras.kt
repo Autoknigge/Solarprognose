@@ -13,7 +13,10 @@ import java.util.Locale
 data class PriceHour(val start: Long, val ct: Double)
 
 /** Durchschnittliche Aufschläge auf den Börsenpreis (ct/kWh netto) und Mehrwertsteuer in Prozent, vom Server. */
-data class Surcharge(val year: Int, val netCt: Double, val vat: Double, val source: String)
+data class Surcharge(
+    val year: Int, val netCt: Double, val vat: Double, val source: String,
+    val netz: Double = 0.0, val konz: Double = 0.0, val umlagen: Double = 0.0, val steuer: Double = 0.0
+)
 
 /** Monatswerte je kWp und Beschriftung der Datenbasis. */
 data class YearData(val perKwp: List<Double>, val label: String)
@@ -476,7 +479,8 @@ object Extras {
             surcharge = Surcharge(
                 sc.optInt("year"),
                 sc.optDouble("netzentgelt") + sc.optDouble("konzession") + sc.optDouble("umlagen") + sc.optDouble("stromsteuer"),
-                sc.optDouble("vat", 19.0), sc.optString("source")
+                sc.optDouble("vat", 19.0), sc.optString("source"),
+                sc.optDouble("netzentgelt"), sc.optDouble("konzession"), sc.optDouble("umlagen"), sc.optDouble("stromsteuer")
             )
         }
         val t = o.getJSONArray("unix_seconds")
