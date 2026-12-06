@@ -432,7 +432,7 @@ private fun priceHourText(p: PriceHour, zone: ZoneId): String {
 @Composable
 fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     var sel by remember { mutableStateOf<Int?>(null) }
-    var withSur by remember { mutableStateOf(true) }
+    var withSur by remember { mutableStateOf(false) }
     var surInfo by remember { mutableStateOf(false) }
     val sur = Extras.surcharge
     val useSur = withSur && sur != null && sur.netCt > 0.0
@@ -461,7 +461,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
     }
     fun dayWord(p: PriceHour): String = when (dateOf(p)) { today -> "heute"; today.plusDays(1) -> "morgen"; else -> Calc.weekday(dateOf(p).toString()) }
 
-    SectionCard(title = if (useSur) "Strompreis inkl. Aufschläge (ct/kWh)" else "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = Color(0xFFE8B923), inkColor = Color.Black, mutedColor = Color(0xFF1A1A1A),
+    SectionCard(title = "Börsenstrompreis (ct/kWh)", bg = CardPrice, borderColor = Color(0xFFE8B923), inkColor = Color.Black, mutedColor = Color.Black,
         brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913))) {
         if (surInfo && sur != null) androidx.compose.material3.AlertDialog(
             onDismissRequest = { surInfo = false },
@@ -483,18 +483,18 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
         )
         if (sur != null && sur.netCt > 0.0) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Mit Aufschlägen" to true, "Nur Börse" to false).forEach { (label, v) ->
+                listOf("Spotpreis" to false, "incl. Aufschlägen" to true).forEach { (label, v) ->
                     val on = withSur == v
                     Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Color(0xFF111111) else Color(0x14000000))
+                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.Black else Color(0x14000000))
                             .clickable { withSur = v; sel = null }.padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) { Text(label, fontSize = 12.sp, color = if (on) Color.White else Color(0xFF111111), fontWeight = FontWeight.SemiBold) }
+                    ) { Text(label, fontSize = 12.sp, color = if (on) Color.White else Color.Black, fontWeight = FontWeight.SemiBold) }
                 }
-            }
-            Box(
+                Box(
                 Modifier.clip(RoundedCornerShape(50)).background(Color(0x14000000)).clickable { surInfo = true }
                     .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) { Text("Wie entsteht der Aufschlag?", fontSize = 12.sp, color = Color(0xFF111111), fontWeight = FontWeight.SemiBold) }
+            ) { Text("Aufschlag?", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold) }
+            }
         }
         val s = sel
         val text = if (s != null && s < prices.size) {
@@ -514,10 +514,18 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     " "
                 }
         }
-        Text(text, fontSize = 12.5.sp, color = Color(0xFF111111), lineHeight = 17.sp)
+        Text(text, fontSize = 12.5.sp, color = Color.Black, lineHeight = 17.sp)
+        val fullMax = if (sur != null && sur.netCt > 0.0) spot.maxOfOrNull { (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0) } else null
+        val fullMin = if (sur != null && sur.netCt > 0.0) spot.minOfOrNull { (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0) } else null
         PriceChart(
+            modifier = Modifier.layout { m, c ->
+                val e = 12.dp.roundToPx() // ca. 2 mm je Seite
+                val pl = m.measure(c.copy(minWidth = c.maxWidth + 2 * e, maxWidth = c.maxWidth + 2 * e))
+                layout(c.maxWidth, pl.height) { pl.place(-e, 0) }
+            },
+            scaleMax = fullMax, scaleMin = fullMin,
             prices = prices, nowSec = nowSec, selected = sel, onSelect = { sel = it },
-            ink = Color.Black, muted = Color(0xFF1A1A1A), grid = Color(0x33000000), axis = Color(0x99000000),
+            ink = Color.Black, muted = Color.Black, grid = Color(0x33000000), axis = Color(0x99000000),
             barLow = Color(0xFF1E7A45), barHigh = Color(0xFF8E1B10)
         )
         Text(
@@ -530,7 +538,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     val tage = arrayOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
                     " Daten vorhanden bis " + tage[ez.dayOfWeek.value - 1] + " " + String.format(Locale.GERMANY, "%02d.%02d., %02d:%02d Uhr", ez.dayOfMonth, ez.monthValue, ez.hour, ez.minute) + "."
                 } ?: ""),
-            fontSize = 11.5.sp, color = Color(0xFF1A1A1A), lineHeight = 16.sp
+            fontSize = 11.5.sp, color = Color.Black, lineHeight = 16.sp
         )
     }
 }
@@ -732,7 +740,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 )
                 if (zeitText.isNotEmpty()) Row(Modifier.matchParentSize().padding(horizontal = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(Modifier.weight(frac.coerceAtLeast(0.001f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        if (gelbGroesser) Text(zeitText, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
+                        if (gelbGroesser) Text(zeitText, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
                     }
                     Box(Modifier.weight((1f - frac).coerceAtLeast(0.001f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         if (!gelbGroesser) Text(zeitText, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = gelb, maxLines = 1, softWrap = false)

@@ -418,7 +418,9 @@ fun PriceChart(
     grid: Color = GridColor,
     axis: Color = AxisColor,
     barLow: Color = Color(0xFF6FCF97),
-    barHigh: Color = TodayOrange) {
+    barHigh: Color = TodayOrange,
+    scaleMax: Double? = null,
+    scaleMin: Double? = null) {
     val density = LocalDensity.current
     val paints = remember(density, ink, muted) { ChartPaints(with(density) { 10.sp.toPx() }, with(density) { 11.sp.toPx() }, ink, muted) }
     val zone = remember { ZoneId.of("Europe/Berlin") }
@@ -438,8 +440,8 @@ fun PriceChart(
     val vals = prices.map { it.ct }
     val lo = vals.minOrNull() ?: 0.0
     val hi = vals.maxOrNull() ?: 1.0
-    val maxV = maxOf(1.0, hi)
-    val minV = minOf(0.0, lo)
+    val maxV = maxOf(1.0, hi, scaleMax ?: 0.0)
+    val minV = minOf(0.0, lo, scaleMin ?: 0.0)
     var step = 1.0
     for (st in doubleArrayOf(1.0, 2.0, 5.0, 10.0, 20.0, 50.0)) {
         step = st
