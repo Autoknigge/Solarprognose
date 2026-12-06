@@ -478,7 +478,12 @@ fun PriceCard(prices: List<PriceHour>, nowSec: Long) {
         PriceChart(prices = prices, nowSec = nowSec, selected = sel, onSelect = { sel = it })
         Text(
             (if (!hasTomorrow) "Die Preise für morgen veröffentlicht die Börse gegen 13 Uhr. " else "") +
-                "Netto-Börsenpreis (Day-Ahead, Gebotszone DE-LU) ohne Steuern, Abgaben und Netzentgelte.",
+                "Netto-Börsenpreis (Day-Ahead, Gebotszone DE-LU) ohne Steuern, Abgaben und Netzentgelte." +
+                (prices.lastOrNull()?.let { lp ->
+                    val ez = Instant.ofEpochSecond(lp.start + 3600).atZone(ZoneId.of("Europe/Berlin"))
+                    val tage = arrayOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+                    " Daten vorhanden bis " + tage[ez.dayOfWeek.value - 1] + " " + String.format(Locale.GERMANY, "%02d.%02d., %02d:%02d Uhr", ez.dayOfMonth, ez.monthValue, ez.hour, ez.minute) + "."
+                } ?: ""),
             fontSize = 11.5.sp, color = Muted, lineHeight = 16.sp
         )
     }
