@@ -208,7 +208,9 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
             val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 89f - f * 78f }) * s
             val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 23f else 28f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
-            val ty = (if (kind == BadgeKind.WIND) 68f else 50f) * s
+            // Tank: Zahl steht ganz in einem Bereich, bei Füllstand unter 50 % im leeren oberen, sonst im gefüllten unteren Teil (nie auf der Trennlinie)
+            val tankLine = 89f - f * 78f
+            val ty = (if (kind == BadgeKind.WIND) 68f else if (kind == BadgeKind.TANK) (if (f < 0.5f) (10.5f + tankLine) / 2f else (tankLine + 89.5f) / 2f) else 50f) * s
             drawIntoCanvas { cv ->
                 val nc = cv.nativeCanvas
                 fun pass(top: Float, bottom: Float, fill: Int, edge: Int) {
@@ -237,8 +239,15 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     val onFill = if (lum < 0.30f) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
                     pass(0f, size.height, onFill, 0)
                 } else if (kind != BadgeKind.WIND) {
-                    pass(0f, yLine, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
-                    pass(yLine, size.height, 0xFF101010.toInt(), 0xFFFFFFFF.toInt())
+                    if (f < 0.5f) {
+                        // leerer (schwarzer) Bereich oben: weiße Schrift
+                        pass(0f, size.height, 0xFFFFFFFF.toInt(), 0xFF000000.toInt())
+                    } else {
+                        // gefüllter Bereich unten: kontrastreiche Schrift je nach Farbe der Füllung
+                        val lin = { v: Float -> if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat() }
+                        val lum = 0.2126f * lin(col.red) + 0.7152f * lin(col.green) + 0.0722f * lin(col.blue)
+                        pass(0f, size.height, if (lum < 0.30f) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), 0)
+                    }
                 } else {
                     // Windrad: weiße Schrift mit dunkelblauem Rand, auf Mast, Farbfläche und Hintergrund lesbar
                     pass(0f, size.height, 0xFFFFFFFF.toInt(), 0xFF00243F.toInt())
