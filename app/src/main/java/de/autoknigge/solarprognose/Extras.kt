@@ -492,9 +492,11 @@ object Extras {
 
     /** Fasst Viertelstundenwerte zu Stundenmittel zusammen. EUR/MWh geteilt durch 10 ergibt ct/kWh. Ab vorgestern 0 Uhr. */
     @Volatile var surcharge: Surcharge? = null
+    @Volatile var priceDiag: String = ""
 
     fun parsePrices(json: String): List<PriceHour> {
         val o = JSONObject(json)
+        priceDiag = o.optString("diag", "")
         o.optJSONObject("surcharge")?.let { sc ->
             surcharge = Surcharge(
                 sc.optInt("year"),

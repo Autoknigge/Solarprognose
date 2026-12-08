@@ -537,7 +537,8 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     val ez = Instant.ofEpochSecond(lp.start + 3600).atZone(ZoneId.of("Europe/Berlin"))
                     val tage = arrayOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
                     " Daten vorhanden bis " + tage[ez.dayOfWeek.value - 1] + " " + String.format(Locale.GERMANY, "%02d.%02d., %02d:%02d Uhr", ez.dayOfMonth, ez.monthValue, ez.hour, ez.minute) + "."
-                } ?: ""),
+                } ?: "") +
+                (if (Extras.priceDiag.isNotEmpty()) " [Diagnose: " + Extras.priceDiag + "]" else ""),
             fontSize = 11.5.sp, color = Color.Black, lineHeight = 16.sp
         )
     }

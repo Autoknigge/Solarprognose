@@ -141,11 +141,12 @@ async function prices(url, ctx, env) {
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
   const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices4/${bzn}/${start}`, PRICES_TTL, async () => {
+  return cached(ctx, `https://cache.invalid/prices5/${bzn}/${start}`, PRICES_TTL, async () => {
     const r = await pricesBase(bzn, start, end, env);
     if (r.error) return r;
     try {
       const d = JSON.parse(r.text);
+      if (!(d.unix_seconds || []).length) return { error: json({ error: "no_data", diag: d.diag }, 502) };
       d.surcharge = SURCHARGE;
       return { text: JSON.stringify(d) };
     } catch (e) {
@@ -167,56 +168,75 @@ const SURCHARGE = {
 };
 
 async function pricesBase(bzn, start, end, env) {
-  {
-    const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
-    if (!env || !env.ENTSOE_TOKEN) return up;
-    try {
-      const d = up.error ? { unix_seconds: [], price: [], unit: "EUR/MWh" } : JSON.parse(up.text);
-      const ts = d.unix_seconds || [];
-      const last = ts.length ? ts[ts.length - 1] : 0;
-      const lastDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(last * 1000));
-      if (last && lastDay >= berlinDate(1)) return up; // morgen schon vorhanden
-      const dom = bzn === "AT" ? "10YAT-APG------L" : "10Y1001A1001A82H";
-      const ymd = (s) => s.replace(/-/g, "") + "0000";
-      const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A44` +
-        `&in_Domain=${dom}&out_Domain=${dom}&periodStart=${ymd(berlinDate(-1))}&periodEnd=${ymd(berlinDate(3))}`;
-      const r = await fetch(u, { headers: { "user-agent": "solarprognose-worker" } });
-      if (!r.ok) return up; // 400 = noch nichts veröffentlicht
-      const xml = await r.text();
-      const add = new Map();
-      for (const t of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
-        for (const per of t.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
-          const st = /<start>([^<]+)<\/start>/.exec(per);
-          const rs = /<resolution>PT(\d+)M<\/resolution>/.exec(per);
-          if (!st || !rs) continue;
-          const t0 = Date.parse(st[1].length === 17 ? st[1].replace("Z", ":00Z") : st[1]) / 1000;
-          const step = Number(rs[1]) * 60;
-          let prev = null;
-          const pts = {};
-          for (const pt of per.match(/<Point>[\s\S]*?<\/Point>/g) || []) {
-            const pos = /<position>(\d+)<\/position>/.exec(pt);
-            const q = /<price\.amount>([-\d.]+)<\/price\.amount>/.exec(pt);
-            if (pos && q) pts[Number(pos[1])] = Number(q[1]);
-          }
-          const en = /<end>([^<]+)<\/end>/.exec(per);
-          const te = en ? Date.parse(en[1].length === 17 ? en[1].replace("Z", ":00Z") : en[1]) / 1000 : 0;
-          const n = te > t0 ? Math.round((te - t0) / step) : Math.max(0, ...Object.keys(pts).map(Number));
-          for (let i = 1; i <= n; i++) {
-            if (pts[i] !== undefined) prev = pts[i]; // ENTSO-E lässt gleiche Folgewerte aus
-            if (prev === null) continue;
-            const tt = t0 + (i - 1) * step;
-            if (tt > last) add.set(tt, prev);
-          }
+  const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
+  let d;
+  let diag = up.error ? "EC: Fehler" : "EC: ok";
+  try {
+    d = up.error ? { unix_seconds: [], price: [], unit: "EUR/MWh" } : JSON.parse(up.text);
+    // Energy-Charts liefert für noch unbekannte Stunden teils Zeitstempel mit leerem Preis: hinten abschneiden
+    let n = Math.min((d.unix_seconds || []).length, (d.price || []).length);
+    while (n > 0 && (d.price[n - 1] === null || d.price[n - 1] === undefined)) n--;
+    d.unix_seconds = (d.unix_seconds || []).slice(0, n);
+    d.price = (d.price || []).slice(0, n);
+    const last = n ? d.unix_seconds[n - 1] : 0;
+    const dayOf = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t * 1000));
+    diag += n ? ` bis ${dayOf(last)}` : " leer";
+    if (last && dayOf(last) >= berlinDate(1)) {
+      d.diag = diag;
+      return { text: JSON.stringify(d) }; // morgen schon vorhanden
+    }
+    if (!env || !env.ENTSOE_TOKEN) {
+      d.diag = diag + "; ENTSO-E: kein Schlüssel";
+      return { text: JSON.stringify(d) };
+    }
+    const dom = bzn === "AT" ? "10YAT-APG------L" : "10Y1001A1001A82H";
+    const ymd = (x) => x.replace(/-/g, "") + "0000";
+    const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A44` +
+      `&in_Domain=${dom}&out_Domain=${dom}&periodStart=${ymd(berlinDate(-1))}&periodEnd=${ymd(berlinDate(3))}`;
+    const r = await fetch(u, { headers: { "user-agent": "solarprognose-worker" } });
+    if (!r.ok) {
+      d.diag = diag + `; ENTSO-E: HTTP ${r.status}`;
+      return { text: JSON.stringify(d) };
+    }
+    const xml = await r.text();
+    const add = new Map();
+    for (const t of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
+      for (const per of t.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
+        const st = /<start>([^<]+)<\/start>/.exec(per);
+        const rs = /<resolution>PT(\d+)M<\/resolution>/.exec(per);
+        if (!st || !rs) continue;
+        const t0 = Date.parse(st[1].length === 17 ? st[1].replace("Z", ":00Z") : st[1]) / 1000;
+        const step = Number(rs[1]) * 60;
+        let prev = null;
+        const pts = {};
+        for (const pt of per.match(/<Point>[\s\S]*?<\/Point>/g) || []) {
+          const pos = /<position>(\d+)<\/position>/.exec(pt);
+          const q = /<price\.amount>([-\d.]+)<\/price\.amount>/.exec(pt);
+          if (pos && q) pts[Number(pos[1])] = Number(q[1]);
+        }
+        const en = /<end>([^<]+)<\/end>/.exec(per);
+        const te = en ? Date.parse(en[1].length === 17 ? en[1].replace("Z", ":00Z") : en[1]) / 1000 : 0;
+        const cnt = te > t0 ? Math.round((te - t0) / step) : Math.max(0, ...Object.keys(pts).map(Number));
+        for (let i = 1; i <= cnt; i++) {
+          if (pts[i] !== undefined) prev = pts[i]; // ENTSO-E lässt gleiche Folgewerte aus
+          if (prev === null) continue;
+          const tt = t0 + (i - 1) * step;
+          if (tt > last) add.set(tt, prev);
         }
       }
-      if (!add.size) return up;
-      const keys = [...add.keys()].sort((a, b) => a - b);
-      d.unix_seconds = ts.concat(keys);
-      d.price = (d.price || []).concat(keys.map((k) => add.get(k)));
-      return { text: JSON.stringify(d) };
-    } catch (e) {
-      return up;
     }
+    if (!add.size) {
+      d.diag = diag + `; ENTSO-E: keine neuen Werte (${xml.length} Zeichen, ${(xml.match(/<reason>[\s\S]*?<\/reason>/) || [""])[0].replace(/<[^>]+>/g, " ").trim().slice(0, 80)})`;
+      return { text: JSON.stringify(d) };
+    }
+    const keys = [...add.keys()].sort((x, y) => x - y);
+    d.unix_seconds = d.unix_seconds.concat(keys);
+    d.price = d.price.concat(keys.map((k) => add.get(k)));
+    d.diag = diag + `; ENTSO-E: +${keys.length} Werte bis ${dayOf(keys[keys.length - 1])}`;
+    return { text: JSON.stringify(d) };
+  } catch (e) {
+    if (d) d.diag = diag + "; Fehler: " + String(e).slice(0, 60);
+    return d ? { text: JSON.stringify(d) } : up;
   }
 }
 
