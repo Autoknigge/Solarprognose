@@ -521,7 +521,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long, fr: List<PriceHour>? = null) 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(text, fontSize = 12.5.sp, color = Color.Black, lineHeight = 17.sp, modifier = Modifier.weight(1f))
             if (frP != null) Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-                Text("Frankreich", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold)
+                Text("Frankreich (Spotpreis)", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold)
                 Text(Calc.fmt1(frP.ct) + " ct/kWh", fontSize = 12.5.sp, color = Color.Black)
                 val dd = frP.ct - (spot.firstOrNull { it.start == frHour }?.ct ?: frP.ct)
                 Text((if (dd >= 0) "+" else "−") + Calc.fmt1(Math.abs(dd)) + " ct zu DE", fontSize = 11.sp, color = Color.Black)
