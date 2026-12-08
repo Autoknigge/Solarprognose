@@ -763,7 +763,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     }
                 }
 
-                vm.prices?.let { pr -> if (pr.isNotEmpty()) PriceCard(pr, nowSec, vm.pricesFr) }
+                vm.prices?.let { pr -> if (pr.isNotEmpty()) PriceCard(pr, nowSec) }
             }
 
             Text(

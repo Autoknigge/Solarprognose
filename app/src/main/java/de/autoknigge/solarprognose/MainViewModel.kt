@@ -42,7 +42,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Börsenpreise ab heute, falls geladen. */
     var prices by mutableStateOf<List<PriceHour>?>(null)
-    var pricesFr by mutableStateOf<List<PriceHour>?>(null)
     var ytd by mutableStateOf<Map<String, YtdData>>(emptyMap())
     var sat by mutableStateOf<Map<String, Map<String, Double>>>(emptyMap())
     var models by mutableStateOf<Map<String, Map<String, Map<String, Double>>>>(emptyMap())
@@ -94,7 +93,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fetchedAt = sel.firstOrNull()?.let { if (raws.containsKey(it.id)) Repo.cachedTime(ctx, it) else 0L } ?: 0L
         years = sel.mapNotNull { p -> Extras.cachedYear(ctx, p)?.let { p.id to it } }.toMap()
         prices = Extras.cachedPrices(ctx)
-        pricesFr = Extras.cachedPricesFr(ctx)
     }
 
     /** Jahreswerte und Börsenpreise sind Zugaben: Fehler dabei stören die Hauptansicht nicht. */
@@ -127,12 +125,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 prices = Extras.loadPrices(ctx)
-            } catch (e: Exception) {
-            }
-        }
-        viewModelScope.launch {
-            try {
-                pricesFr = Extras.loadPricesFr(ctx)
             } catch (e: Exception) {
             }
         }

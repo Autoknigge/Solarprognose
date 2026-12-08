@@ -10,7 +10,7 @@ const FORECAST_TTL = 1800; // 30 Minuten: Open-Meteo aktualisiert stündlich
 const SEARCH_TTL = 86400; // Ortsnamen ändern sich praktisch nie
 const YEARLY_TTL = 30 * 86400; // PVGIS-Jahreswerte sind Langzeitmittel und ändern sich kaum
 const PRICES_TTL = 600; // Börsenpreise: nach der Veröffentlichung fest, morgige Preise kommen gegen 13 Uhr
-const BZN = new Set(["DE-LU", "AT", "FR"]);
+const BZN = new Set(["DE-LU", "AT"]);
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 
@@ -190,7 +190,7 @@ async function pricesBase(bzn, start, end, env) {
       d.diag = diag + "; ENTSO-E: kein Schlüssel";
       return { text: JSON.stringify(d) };
     }
-    const dom = bzn === "AT" ? "10YAT-APG------L" : bzn === "FR" ? "10YFR-RTE------C" : "10Y1001A1001A82H";
+    const dom = bzn === "AT" ? "10YAT-APG------L" : "10Y1001A1001A82H";
     const ymd = (x) => x.replace(/-/g, "") + "0000";
     const u = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&documentType=A44` +
       `&in_Domain=${dom}&out_Domain=${dom}&periodStart=${ymd(berlinDate(-1))}&periodEnd=${ymd(berlinDate(3))}`;
