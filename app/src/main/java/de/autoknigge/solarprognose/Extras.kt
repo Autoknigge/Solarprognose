@@ -484,20 +484,20 @@ object Extras {
 
     // ---------- Börsenpreise ----------
 
-    private fun pricesJson(): String {
-        if (Api.hasProxy) return Api.get("${Api.proxy}/prices?bzn=DE-LU", true)
+    private fun pricesJson(bzn: String = "DE-LU"): String {
+        if (Api.hasProxy) return Api.get("${Api.proxy}/prices?bzn=$bzn", true)
         val today = LocalDate.now(berlin)
-        return ecGet("https://api.energy-charts.info/price?bzn=DE-LU&start=${today.minusDays(2)}&end=${today.plusDays(2)}")
+        return ecGet("https://api.energy-charts.info/price?bzn=$bzn&start=${today.minusDays(2)}&end=${today.plusDays(2)}")
     }
 
     /** Fasst Viertelstundenwerte zu Stundenmittel zusammen. EUR/MWh geteilt durch 10 ergibt ct/kWh. Ab vorgestern 0 Uhr. */
     @Volatile var surcharge: Surcharge? = null
     @Volatile var priceDiag: String = ""
 
-    fun parsePrices(json: String): List<PriceHour> {
+    fun parsePrices(json: String, main: Boolean = true): List<PriceHour> {
         val o = JSONObject(json)
-        priceDiag = o.optString("diag", "")
-        o.optJSONObject("surcharge")?.let { sc ->
+        if (main) priceDiag = o.optString("diag", "")
+        if (main) o.optJSONObject("surcharge")?.let { sc ->
             surcharge = Surcharge(
                 sc.optInt("year"),
                 sc.optDouble("netzentgelt") + sc.optDouble("konzession") + sc.optDouble("umlagen") + sc.optDouble("stromsteuer"),
@@ -529,6 +529,23 @@ object Extras {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Vergleichspreis Frankreich (Day-Ahead, Zone FR), nur Spotpreis. */
+    fun cachedPricesFr(ctx: Context): List<PriceHour>? {
+        val json = prefs(ctx).getString("pricesfr_json", null) ?: return null
+        return try { parsePrices(json, false) } catch (e: Exception) { null }
+    }
+
+    suspend fun loadPricesFr(ctx: Context): List<PriceHour> = withContext(Dispatchers.IO) {
+        val sp = prefs(ctx)
+        if (System.currentTimeMillis() - sp.getLong("pricesfr_ts", 0L) < PRICE_TTL_MS) {
+            cachedPricesFr(ctx)?.let { return@withContext it }
+        }
+        val json = pricesJson("FR")
+        val v = parsePrices(json, false)
+        sp.edit().putString("pricesfr_json", json).putLong("pricesfr_ts", System.currentTimeMillis()).apply()
+        v
     }
 
     suspend fun loadPrices(ctx: Context): List<PriceHour> = withContext(Dispatchers.IO) {

@@ -430,7 +430,7 @@ private fun priceHourText(p: PriceHour, zone: ZoneId): String {
 }
 
 @Composable
-fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
+fun PriceCard(spot: List<PriceHour>, nowSec: Long, fr: List<PriceHour>? = null) {
     var sel by remember { mutableStateOf<Int?>(null) }
     var withSur by remember { mutableStateOf(false) }
     var surInfo by remember { mutableStateOf(false) }
@@ -514,7 +514,19 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     " "
                 }
         }
-        Text(text, fontSize = 12.5.sp, color = Color.Black, lineHeight = 17.sp)
+        // Vergleich Frankreich (Spotpreis) für die gewählte bzw. aktuelle Stunde, rechts neben dem Text
+        val selNow = sel
+        val frHour = if (selNow != null && selNow < prices.size) prices[selNow].start else cur?.start
+        val frP = if (frHour != null) fr?.firstOrNull { it.start == frHour } else null
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Text(text, fontSize = 12.5.sp, color = Color.Black, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+            if (frP != null) Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                Text("Frankreich", fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.SemiBold)
+                Text(Calc.fmt1(frP.ct) + " ct/kWh", fontSize = 12.5.sp, color = Color.Black)
+                val dd = frP.ct - (spot.firstOrNull { it.start == frHour }?.ct ?: frP.ct)
+                Text((if (dd >= 0) "+" else "−") + Calc.fmt1(Math.abs(dd)) + " ct zu DE", fontSize = 11.sp, color = Color.Black)
+            }
+        }
         val fullMax = if (sur != null && sur.netCt > 0.0) spot.maxOfOrNull { (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0) } else null
         val fullMin = if (sur != null && sur.netCt > 0.0) spot.minOfOrNull { (it.ct + sur.netCt) * (1.0 + sur.vat / 100.0) } else null
         PriceChart(
