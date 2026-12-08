@@ -517,7 +517,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long, fr: List<PriceHour>? = null) 
         // Vergleich Frankreich (Spotpreis) für die gewählte bzw. aktuelle Stunde, rechts neben dem Text
         val selNow = sel
         val frHour = if (selNow != null && selNow < prices.size) prices[selNow].start else cur?.start
-        val frP = if (frHour != null) fr?.firstOrNull { it.start == frHour } else null
+        val frP = if (frHour != null && !useSur) fr?.firstOrNull { it.start == frHour } else null
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(text, fontSize = 12.5.sp, color = Color.Black, lineHeight = 17.sp, modifier = Modifier.weight(1f))
             if (frP != null) Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
