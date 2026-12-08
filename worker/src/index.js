@@ -146,7 +146,7 @@ async function prices(url, ctx, env) {
     if (r.error) return r;
     try {
       const d = JSON.parse(r.text);
-      if (!(d.unix_seconds || []).length) return { error: json({ error: "no_data", diag: d.diag }, 502) };
+      if (Array.isArray(d.unix_seconds) && !d.unix_seconds.length) return { error: json({ error: "no_data", diag: d.diag }, 502) };
       d.surcharge = SURCHARGE;
       return { text: JSON.stringify(d) };
     } catch (e) {
@@ -173,6 +173,7 @@ async function pricesBase(bzn, start, end, env) {
   let diag = up.error ? "EC: Fehler" : "EC: ok";
   try {
     d = up.error ? { unix_seconds: [], price: [], unit: "EUR/MWh" } : JSON.parse(up.text);
+    if (!up.error && !Array.isArray(d.unix_seconds)) return up; // unerwartete Antwort: unverändert durchreichen
     // Energy-Charts liefert für noch unbekannte Stunden teils Zeitstempel mit leerem Preis: hinten abschneiden
     let n = Math.min((d.unix_seconds || []).length, (d.price || []).length);
     while (n > 0 && (d.price[n - 1] === null || d.price[n - 1] === undefined)) n--;
