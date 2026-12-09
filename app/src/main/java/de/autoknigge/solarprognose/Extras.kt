@@ -170,7 +170,7 @@ object Extras {
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
             val avgKw = (a..b).map { d.hours[it].power }.average() / 1000.0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ((if (phaseKwh >= 25.0) "Gute Ausbeute: " else "Teilweise aus der eigenen Anlage: ") + "Deine Anlage liefert " + label(d.date) + " in diesem Zeitraum ca. " + Calc.fmt0(phaseKwh) + " kWh (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ((if (phaseKwh >= 25.0) "Gute Ausbeute: " else "Überschussladen möglich: ") + "Deine Anlage liefert " + label(d.date) + " in diesem Zeitraum ca. " + Calc.fmt0(phaseKwh) + " kWh (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
             break
         }
 
