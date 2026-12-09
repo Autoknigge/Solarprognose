@@ -182,13 +182,18 @@ object Extras {
         var bestNight = false
         var bestEve = false
         var bestStart: Long? = null
+        var bestSwGw: Double? = null
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
+            // Fehlt die Anteilsprognose, aber die Wind-/Sonnenprognose liegt vor: danach auswählen (viel Leistung = gut)
+            fun swAt(h: Long): Double? = if (sw == null) null else ((sw.first[h] ?: 0.0) + (sw.second[h] ?: 0.0)).takeIf { sw.first.containsKey(h) || sw.second.containsKey(h) }
+            val swMax = hrs.mapNotNull { swAt(it) }.maxOrNull() ?: 0.0
+            val useSw = !useRen && swMax > 0.0 && hrs.count { swAt(it) != null } >= hrs.size * 0.6
             fun value(i: Int): Double? {
                 val p = priceMap[hrs[i]]
                 val bonus = if (p != null && pMean != null && pRange > 0.0) 40.0 * (pMean - p) / pRange else 0.0
-                return if (useRen) renMap[hrs[i]]?.plus(bonus) else p?.let { -it }
+                return if (useRen) renMap[hrs[i]]?.plus(bonus) else if (useSw) swAt(hrs[i])?.let { it / swMax * 100.0 + bonus } else p?.let { -it }
             }
             fun dayOf(i: Int) = java.time.Instant.ofEpochSecond(hrs[i]).atZone(berlin).toLocalDate()
             val n = 4
@@ -257,6 +262,7 @@ object Extras {
                 bestNight = night
                 bestEve = evening
                 bestStart = hrs[lo]
+                bestSwGw = (lo..hi).mapNotNull { swAt(hrs[it]) }.let { if (it.isEmpty()) null else it.average() / 1000.0 }
                 best = win
             }
         }
@@ -283,7 +289,7 @@ object Extras {
                 else "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur leicht zusätzlich belastet"
             return ChargePlan(solarRes, nightWin to why, if (dark) tip else null, false, true, fwT, false)
         }
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)" else "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)") else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
@@ -813,11 +819,33 @@ object Extras {
     private var swCache: Pair<Long, Pair<Map<Long, Double>, Map<Long, Double>>>? = null
 
     /** Prognose Solar und Wind (Land + See) in Deutschland für heute bis übermorgen: Stundenbeginn in Sekunden -> mittlere Leistung (Solar, Wind). */
-    suspend fun loadSolarWindForecast(): Pair<Map<Long, Double>, Map<Long, Double>>? = withContext(Dispatchers.IO) {
+    suspend fun loadSolarWindForecast(ctx: Context? = null): Pair<Map<Long, Double>, Map<Long, Double>>? = withContext(Dispatchers.IO) {
         swCache?.let { if (System.currentTimeMillis() - it.first < 30L * 60 * 1000) return@withContext it.second }
-        try {
+        var out = fetchSolarWind()
+        if (out == null) { Thread.sleep(2500); out = fetchSolarWind() }
+        if (out != null) {
+            swCache = System.currentTimeMillis() to out
+            ctx?.let { c ->
+                fun enc(m: Map<Long, Double>) = m.entries.joinToString(",") { "${it.key}:${it.value}" }
+                prefs(c).edit().putString("sw_fc_sol", enc(out.first)).putString("sw_fc_wnd", enc(out.second)).putLong("sw_fc_ts", System.currentTimeMillis()).apply()
+            }
+            return@withContext out
+        }
+        ctx?.let { c ->
+            val sp = prefs(c)
+            if (System.currentTimeMillis() - sp.getLong("sw_fc_ts", 0L) < 12L * 3600 * 1000) {
+                fun dec(t: String?): Map<Long, Double>? = try { t?.split(",")?.associate { e -> val kv = e.split(":"); kv[0].toLong() to kv[1].toDouble() } } catch (e: Exception) { null }
+                val so = dec(sp.getString("sw_fc_sol", null)); val wi = dec(sp.getString("sw_fc_wnd", null))
+                if (so != null && wi != null && so.isNotEmpty() && wi.isNotEmpty()) return@withContext so to wi
+            }
+        }
+        null
+    }
+
+    private fun fetchSolarWind(): Pair<Map<Long, Double>, Map<Long, Double>>? {
+        return try {
             val d0 = java.time.LocalDate.now(berlin)
-            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: return@withContext null
+            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: return null
             fun hourly(vararg keys: String): Map<Long, Double> {
                 val sum = HashMap<Long, DoubleArray>()
                 for (k in keys) pkg[k]?.forEach { (t, v) -> val a = sum.getOrPut(t / 3600L * 3600L) { DoubleArray(2) }; a[0] += v; a[1] += 1.0 }
@@ -825,20 +853,38 @@ object Extras {
                 return sum.mapValues { it.value[0] / (it.value[1] / keys.size).coerceAtLeast(1.0) }
             }
             val sol = hourly("solar"); val wnd = hourly("wind_onshore", "wind_offshore")
-            if (sol.isEmpty() || wnd.isEmpty()) return@withContext null
-            (sol to wnd).also { swCache = System.currentTimeMillis() to it }
+            if (sol.isEmpty() || wnd.isEmpty()) null else sol to wnd
         } catch (e: Exception) { null }
     }
 
     private var renFcCache: Pair<Long, List<Pair<Long, Double>>>? = null
 
     /** Prognose des Anteils erneuerbarer Energien an der Last (Wind, Sonne u. a.), je Stunde gemittelt: (Stundenbeginn in Sekunden, Prozent). */
-    suspend fun loadRenForecast(): List<Pair<Long, Double>>? = withContext(Dispatchers.IO) {
+    suspend fun loadRenForecast(ctx: Context? = null): List<Pair<Long, Double>>? = withContext(Dispatchers.IO) {
         renFcCache?.let { if (System.currentTimeMillis() - it.first < 30L * 60 * 1000) return@withContext it.second }
-        try {
+        var out: List<Pair<Long, Double>>? = fetchRenForecast()
+        if (out == null) { Thread.sleep(2500); out = fetchRenForecast() }
+        if (out != null) {
+            renFcCache = System.currentTimeMillis() to out
+            ctx?.let { c -> prefs(c).edit().putString("ren_fc", out.joinToString(",") { "${it.first}:${it.second}" }).putLong("ren_fc_ts", System.currentTimeMillis()).apply() }
+            return@withContext out
+        }
+        // Abruf gescheitert: zuletzt gespeicherte Prognose bis 12 Stunden alt weiterverwenden
+        ctx?.let { c ->
+            val sp = prefs(c)
+            if (System.currentTimeMillis() - sp.getLong("ren_fc_ts", 0L) < 12L * 3600 * 1000) {
+                val txt = sp.getString("ren_fc", null) ?: return@let
+                return@withContext try { txt.split(",").map { e -> val kv = e.split(":"); kv[0].toLong() to kv[1].toDouble() } } catch (e: Exception) { null }
+            }
+        }
+        null
+    }
+
+    private fun fetchRenForecast(): List<Pair<Long, Double>>? {
+        return try {
             val o = JSONObject(ecGet("https://api.energy-charts.info/ren_share_forecast?country=de"))
             val t = o.getJSONArray("unix_seconds")
-            val r = o.optJSONArray("ren_share") ?: return@withContext null
+            val r = o.optJSONArray("ren_share") ?: return null
             val sum = java.util.TreeMap<Long, DoubleArray>()
             for (i in 0 until minOf(t.length(), r.length())) {
                 if (r.isNull(i)) continue
@@ -847,9 +893,7 @@ object Extras {
                 a[0] += r.getDouble(i); a[1] += 1.0
             }
             val out = sum.entries.map { it.key to it.value[0] / it.value[1] }
-            if (out.size < 6) return@withContext null
-            renFcCache = System.currentTimeMillis() to out
-            out
+            if (out.size < 6) null else out
         } catch (e: Exception) {
             null
         }

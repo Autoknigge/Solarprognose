@@ -567,7 +567,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 val nowKw = nowC?.let { forecast.hours.getOrNull(Math.floor(it).toInt() + 1)?.power?.div(1000.0)?.times(if (satIcon != null) modelFk * corr else fk) }
                 val renFc = remember { mutableStateOf<List<Pair<Long, Double>>?>(null) }
                 val swFc = remember { mutableStateOf<Pair<Map<Long, Double>, Map<Long, Double>>?>(null) }
-                LaunchedEffect(Unit) { renFc.value = Extras.loadRenForecast(); swFc.value = Extras.loadSolarWindForecast() }
+                val fcCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                LaunchedEffect(Unit) { renFc.value = Extras.loadRenForecast(fcCtx); swFc.value = Extras.loadSolarWindForecast(fcCtx) }
                 if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, firstKwh = run {
                     var cum = 0.0
                     var res: String? = null
