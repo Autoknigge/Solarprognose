@@ -116,10 +116,10 @@ object Extras {
             (d.monthValue == 12 && (d.dayOfMonth == 25 || d.dayOfMonth == 26))
     }
 
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null): ChargePlan? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null): ChargePlan? {
         // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
-        val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24) ?: return null
-        val far = chargePlanCore(days, prices, ren, nowSec, sw, 72)
+        val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24, cap) ?: return null
+        val far = chargePlanCore(days, prices, ren, nowSec, sw, 72, cap)
         val altGrid = far?.takeIf { it.gridGood && it.grid != null && it.grid.first != r0.grid?.first }?.grid
         // Vor 13 Uhr stehen die Preise für morgen noch nicht fest: dann gilt immer die Nacht (ab 23 Uhr ist die Netzlast am geringsten)
         val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
@@ -127,7 +127,7 @@ object Extras {
         return ChargePlan(r0.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r0.tip, false, true, r0.freeDay, false, altGrid)
     }
 
-    private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, horizonH: Int = 72): ChargePlan? {
+    private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, horizonH: Int = 72, cap: Capacity? = null): ChargePlan? {
         fun fmt(a: Int, b: Int) = String.format(java.util.Locale.GERMANY, "%02d–%02d", a, b)
         val today = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).toLocalDate()
         val nowHour = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin).hour
@@ -168,6 +168,9 @@ object Extras {
         // 2) Angebot im Netz: Anteil von Wind und Sonne (Wind allein kann schon ein großes Überangebot erzeugen)
         val renMap = HashMap<Long, Double>()
         ren?.forEach { renMap[it.first] = it.second }
+        // Wind am Standort je Stunde (km/h, 100 m) aus der Prognose der Anlage
+        val localWind = HashMap<Long, Double>()
+        for (dd in days) for (h in dd.hours) if (h.wind >= 0.0) localWind[epochAt(dd.date, h.hour - 1)] = h.wind
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
@@ -242,9 +245,27 @@ object Extras {
                     val sf = solSum / (solSum + wndSum)
                     if (sf < 0.15) "Windstrom" else if (sf > 0.85) "Solarstrom" else "Wind- und Solarstrom"
                 } else if (windOnly) "Windstrom" else "Wind- und Solarstrom"
+                // Windstärke am Standort (Bft) und Auslastung der Windräder (Prognose, Deutschland) nennen, wenn Wind im Spiel ist
+                val windInfo = run {
+                    if (!src.contains("Wind")) return@run ""
+                    val parts = ArrayList<String>()
+                    val cw = cap?.windGw
+                    if (sw != null && cw != null && cw > 0.0) {
+                        val ws = (lo..hi).mapNotNull { sw.second[hrs[it]] }
+                        if (ws.isNotEmpty()) parts.add("Windräder zu " + Calc.fmt0(Math.min(100.0, ws.average() / (cw * 1000.0) * 100.0)) + " % ausgelastet")
+                    }
+                    val bfts = (lo..hi).mapNotNull { localWind[hrs[it]]?.let { w -> bft(w) } }
+                    if (bfts.isNotEmpty()) {
+                        val a = bfts.min(); val b = bfts.max()
+                        parts.add("ca. " + (if (a == b) "$a" else "$a–$b") + " Bft")
+                    }
+                    parts.joinToString(", ")
+                }
+                val midday = src == "Solarstrom" && (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 10..16 } >= (hi - lo + 1) * 0.7
+                val srcFull = (if (midday) "Solarstrom zur Mittagsspitze" else src) + (if (windInfo.isNotEmpty()) " ($windInfo)" else "")
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
-                    val grid = if (superSurplus) "Starkes Überangebot an $src" else "Hohes Angebot an $src"
+                    val grid = if (superSurplus) "Starkes Überangebot an $srcFull" else "Hohes Angebot an $srcFull"
                     val why = if (wk && night) "$grid in der ${if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht"} (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (wk) "$grid und $fw (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (night && superSurplus) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang entlastet"
@@ -258,7 +279,7 @@ object Extras {
                 }
                 bestRen = blockRen
                 bestBlockPrice = blockPrice
-                bestSrc = src
+                bestSrc = srcFull
                 bestNight = night
                 bestEve = evening
                 bestStart = hrs[lo]
