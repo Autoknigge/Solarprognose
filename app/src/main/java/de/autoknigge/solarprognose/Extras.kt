@@ -100,7 +100,7 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null, val ren: Double? = null)
 
     /** Bundesweite gesetzliche Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Himmelfahrt, Pfingstmontag, 3. Oktober, 25./26. Dezember). */
     fun isHoliday(d: LocalDate): Boolean {
@@ -120,7 +120,7 @@ object Extras {
         // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
         val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24, cap) ?: return null
         val far = chargePlanCore(days, prices, ren, nowSec, sw, 72, cap)
-        val altGrid = far?.takeIf { it.gridGood && it.grid != null && it.grid.first != r0.grid?.first }?.grid
+        val altGrid = far?.takeIf { it.gridGood && it.grid != null && it.grid.first != r0.grid?.first && (r0.ren == null || it.ren == null || it.ren >= r0.ren + 10.0) }?.grid
         // Vor 13 Uhr stehen die Preise für morgen noch nicht fest: dann gilt immer die Nacht (ab 23 Uhr ist die Netzlast am geringsten)
         val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
         if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid)
@@ -232,7 +232,8 @@ object Extras {
                     val r = renMap[hrs[i]]; val p = priceMap[hrs[i]]
                     val byRen = r != null && rMax != null && r >= 0.9 * rMax
                     val byPrice = p != null && pMin != null && pMax != null && p <= pMin + 0.25 * (pMax - pMin)
-                    return byRen || byPrice
+                    // Ist der Anteil für die Stunde bekannt, entscheidet nur er: ein niedriger Preis allein darf das Fenster nicht verlängern
+                    return if (r != null && rMax != null) byRen else byPrice
                 }
                 var lo = bi; var hi = bi + n - 1
                 while (lo > 0 && contiguous(lo - 1) && good(lo - 1) && hi - lo + 1 < 9) lo--
@@ -294,7 +295,7 @@ object Extras {
                         else if (night) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang kaum belastet"
                         else if (superSurplus) "$grid, das Netz wird durch deinen Ladevorgang entlastet"
                         else "$grid, das Netz wird durch deinen Ladevorgang nicht belastet"
-                    return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night, fw, evening)
+                    return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night, fw, evening, null, blockRen)
                 }
                 if (wk) {
                     val wkTip = if (blockRen != null && blockRen < 25.0) "Wegen der Dunkelflaute (wenig Wind und Sonne) ist Strom zurzeit knapp, du kannst aber den geringeren Strombedarf " + (if (night) "in dieser Nacht" else "an diesem Tag") + " nutzen: nur so viel laden wie nötig" else null
@@ -889,7 +890,7 @@ object Extras {
     private fun fetchSolarWind(): Pair<Map<Long, Double>, Map<Long, Double>>? {
         return try {
             val d0 = java.time.LocalDate.now(berlin)
-            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: run { swErr = "Abruf fehlgeschlagen"; return null }
+            val pkg = forecastPackage(listOf(d0, d0)) ?: run { swErr = "Abruf fehlgeschlagen"; return null }
             fun hourly(vararg keys: String): Map<Long, Double> {
                 val sum = HashMap<Long, DoubleArray>()
                 for (k in keys) pkg[k]?.forEach { (t, v) -> val a = sum.getOrPut(t / 3600L * 3600L) { DoubleArray(2) }; a[0] += v; a[1] += 1.0 }
