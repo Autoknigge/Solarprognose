@@ -94,7 +94,7 @@ object Extras {
 
     /**
      * Empfehlung zum E-Auto-Laden für die Zeit von jetzt bis zu drei Tage voraus: (Zeitraum, Einheit, Begründung).
-     * 1. Erster Tag, an dem die eigene Anlage mindestens 25 kWh liefert: Zeitraum mit starker Erzeugung.
+     * 1. Erster Tag, an dem die eigene Anlage mindestens 3 Stunden am Stück über 3 kW liefert: dieser Zeitraum.
      * 2. Sonst der Zeitraum mit dem größten Anteil an Wind- und Solarstrom im Netz (Anteilsprognose, intern gestützt durch Börsenpreise,
      *    die nie angezeigt werden). Samstag und Sonntag werden bevorzugt, weil die Industrie dann viel weniger Strom braucht.
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
@@ -150,18 +150,24 @@ object Extras {
         // 1) eigene Anlage
         var solarRes: Pair<String, String>? = null
         for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < solarEnd }.sortedBy { it.date }) {
-            if (d.kwh < 25.0 || d.hours.isEmpty()) continue
-            val mx = d.hours.maxOf { it.power }
-            if (mx <= 0.0) continue
-            val pk = d.hours.indexOfFirst { it.power == mx }
-            var a = pk; var b = pk
-            while (a > 0 && d.hours[a - 1].power >= 0.6 * mx) a--
-            while (b < d.hours.size - 1 && d.hours[b + 1].power >= 0.6 * mx) b++
+            if (d.hours.isEmpty()) continue
+            // Längste zusammenhängende Phase mit mindestens 3 kW (Power in W): sie muss mindestens 3 Stunden dauern, sonst lohnt das Laden kaum
+            var a = -1; var b = -1; var run0 = -1
+            for (k in 0..d.hours.size) {
+                val ok = k < d.hours.size && d.hours[k].power >= 3000.0 && (run0 < 0 || d.hours[k].hour == d.hours[k - 1].hour + 1)
+                if (ok) { if (run0 < 0) run0 = k }
+                else {
+                    if (run0 >= 0 && k - run0 >= 3 && (a < 0 || k - run0 > b - a + 1)) { a = run0; b = k - 1 }
+                    run0 = if (k < d.hours.size && d.hours[k].power >= 3000.0) k else -1
+                }
+            }
+            if (a < 0) continue
             val h0 = d.hours[a].hour - 1
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " über 25 kWh.")
+            val avgKw = (a..b).map { d.hours[it].power }.average() / 1000.0
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " mehrere Stunden über 3 kW (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
             break
         }
 
