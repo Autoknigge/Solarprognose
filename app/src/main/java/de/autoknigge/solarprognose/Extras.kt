@@ -125,7 +125,9 @@ object Extras {
         val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
         // Starker Stromüberschuss jetzt: Deutschland exportiert mindestens 10 GW (netto). Dann gilt "jetzt", egal ob Tag oder Nacht
         if (exportGw != null && exportGw >= 10.0) {
-            val nowGrid = "jetzt" to ("Starker Stromüberschuss: Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom, das Netz wird durch deinen Ladevorgang entlastet")
+            // Abend/Nacht senkt die Last zusätzlich: Industrie und Haushalte fahren herunter
+            val nachtZusatz = if (z.hour in 19..23) " und die hereinbrechende Nacht senkt die Last zusätzlich" else if (z.hour < 6) " und die nächtliche Last ist gering" else ""
+            val nowGrid = "jetzt" to ("Starker Stromüberschuss: Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet")
             return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood })
         }
         if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid)
