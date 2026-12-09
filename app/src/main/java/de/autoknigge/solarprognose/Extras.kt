@@ -141,6 +141,8 @@ object Extras {
         fun freeWord(d: LocalDate) = if (d.dayOfWeek.value >= 6) "Wochenende" else "Feiertag"
         // Für heute je nach Abstand des Beginns: jetzt / gleich / nachher / in Kürze, sonst Tag
         fun startLabel(d: LocalDate, startEpoch: Long): String {
+            // Nach Mitternacht (vor 6 Uhr) gehört die Stunde zur kommenden Nacht: "heute Nacht", nicht "morgen"
+            if (d == today.plusDays(1) && nowHour >= 6 && java.time.Instant.ofEpochSecond(startEpoch).atZone(berlin).hour < 6) return "heute Nacht"
             if (d != today) return label(d)
             val dh = (startEpoch - nowSec) / 3600.0
             return when { dh <= 0.0 -> "jetzt"; dh <= 2.0 -> "gleich"; dh <= 4.0 -> "nachher"; dh <= 7.0 -> "in Kürze"; else -> "heute" }
