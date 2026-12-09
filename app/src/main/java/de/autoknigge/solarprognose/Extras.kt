@@ -94,7 +94,7 @@ object Extras {
 
     /**
      * Empfehlung zum E-Auto-Laden für die Zeit von jetzt bis zu drei Tage voraus: (Zeitraum, Einheit, Begründung).
-     * 1. Erster Tag, an dem die eigene Anlage mindestens 3 Stunden am Stück über 3 kW liefert: dieser Zeitraum.
+     * 1. Erster Tag, an dem die eigene Anlage mindestens 3 Stunden am Stück über 3 kW und dabei insgesamt mindestens 12 kWh liefert: dieser Zeitraum.
      * 2. Sonst der Zeitraum mit dem größten Anteil an Wind- und Solarstrom im Netz (Anteilsprognose, intern gestützt durch Börsenpreise,
      *    die nie angezeigt werden). Samstag und Sonntag werden bevorzugt, weil die Industrie dann viel weniger Strom braucht.
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
@@ -162,12 +162,15 @@ object Extras {
                 }
             }
             if (a < 0) continue
+            // Menge in der Phase (kWh): unter 12 kWh bringt das Laden kaum etwas (nach rund 20 % Ladeverlust unter 10 kWh im Akku)
+            val phaseKwh = (a..b).sumOf { d.hours[it].power } / 1000.0
+            if (phaseKwh < 12.0) continue
             val h0 = d.hours[a].hour - 1
             val h1 = d.hours[b].hour
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
             val avgKw = (a..b).map { d.hours[it].power }.average() / 1000.0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ("Lade deinen eigenen Solarstrom: Deine Anlage liefert " + label(d.date) + " mehrere Stunden über 3 kW (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ((if (phaseKwh >= 25.0) "Gute Ausbeute: " else "Teilweise aus der eigenen Anlage: ") + "Deine Anlage liefert " + label(d.date) + " in diesem Zeitraum ca. " + Calc.fmt0(phaseKwh) + " kWh (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
             break
         }
 
