@@ -233,8 +233,8 @@ object Extras {
                 val fw = freeWord(z0.toLocalDate())
                 val evening = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 17..19 } >= 2
                 // Preiseinbruch zählt nur dann als Überangebot, wenn Wind und Sonne es bestätigen: in einer Dunkelflaute fällt der Preis nachts durch sinkende Last, nicht durch Überangebot
-                val dip = blockPrice != null && pMean != null && blockRen != null && blockRen >= 45.0 && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
-                val surplus = (blockRen != null && blockRen >= 50.0) || (blockPrice != null && blockPrice < 10.0) || dip
+                val dip = blockPrice != null && pMean != null && blockRen != null && blockRen >= 55.0 && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
+                val surplus = (blockRen != null && blockRen >= 60.0) || (blockPrice != null && blockPrice < 10.0) || dip
                 val superSurplus = (blockRen != null && blockRen >= 80.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val night = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 23 || hh < 6 } == (hi - lo + 1)
@@ -263,7 +263,7 @@ object Extras {
                 }
                 val midday = src == "Solarstrom" && (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 10..16 } >= (hi - lo + 1) * 0.7
                 val srcFull = (if (midday) "Solarstrom zur Mittagsspitze" else src) + (if (windInfo.isNotEmpty()) " ($windInfo)" else "")
-                if (surplus && !(blockRen != null && blockRen >= 50.0)) {
+                if (surplus && !(blockRen != null && blockRen >= 60.0)) {
                     // Nur der Börsenpreis ist niedrig, Wind und Sonne bestätigen es nicht: neutral formulieren, kein "Überangebot" behaupten
                     val why = if (wk) "Günstiger Börsenpreis und $fw (Industrie braucht weniger Strom), geringe Netzauslastung" else "Günstiger Börsenpreis, geringe Netzauslastung"
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, false, night, fw, evening)
@@ -298,9 +298,9 @@ object Extras {
         // Auch ohne Überangebot gibt es eine Empfehlung: das beste Fenster der nächsten Tage, damit der Nutzer planen kann
         // Fehlt die Anteilsprognose (Abruf gescheitert), darf nichts über Wind und Sonne behauptet werden: kein "Dunkelflaute"
         val unknown = bestRen == null
-        // "wenig": bestes Fenster der nächsten Tage unter 45 % Erneuerbare an der Last; "Dunkelflaute": selbst das beste Fenster unter 25 %
+        // "wenig": bestes Fenster der nächsten Tage unter 40 % Erneuerbare an der Last; "Dunkelflaute": selbst das beste Fenster unter 25 %
         // (Wind und Solar unter etwa 15 % der Erzeugung, dazu Biomasse und Wasserkraft). Preise zählen hier bewusst nicht: auch in der Dunkelflaute fallen sie nachts durch sinkende Last.
-        val low = bestRen != null && bestRen < 35.0
+        val low = bestRen != null && bestRen < 40.0
         val dark = bestRen != null && bestRen < 25.0
         // Kein echtes Überangebot und das beste Fenster liegt mehr als 12 Stunden entfernt: dem Nutzer ist nicht zuzumuten, einen Tag zu warten.
         // Dann gilt die kommende Nacht (ab 23 Uhr geringste Netzlast, Industrie steht).
