@@ -286,7 +286,8 @@ object Extras {
                 }
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
-                    val grid = if (superSurplus) "Starkes Überangebot an Ökostrom, vor allem $srcFull" else "Hoher Ökostrom-Anteil, vor allem $srcFull"
+                    val pct = blockRen?.let { " (ca. " + Calc.fmt0(it) + " %)" } ?: ""
+                    val grid = if (superSurplus) "Starkes Überangebot an Ökostrom$pct, vor allem $srcFull" else "Hoher Ökostrom-Anteil$pct, vor allem $srcFull"
                     val why = if (wk && night) "$grid in der ${if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht"} (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (wk) "$grid und $fw (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (night && superSurplus) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang entlastet"
