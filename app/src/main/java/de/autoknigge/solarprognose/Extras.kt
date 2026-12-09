@@ -289,7 +289,7 @@ object Extras {
                 else "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur leicht zusätzlich belastet"
             return ChargePlan(solarRes, nightWin to why, if (dark) tip else null, false, true, fwT, false)
         }
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade)") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade)")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet (Angaben zu Wind und Sonne fehlen gerade) [Diagnose: Anteil " + (if (renErr.isEmpty()) "–" else renErr) + "; Wind/Sonne " + (if (swErr.isEmpty()) "–" else swErr) + "]") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage (Angaben zu Wind und Sonne fehlen gerade) [Diagnose: Anteil " + (if (renErr.isEmpty()) "–" else renErr) + "; Wind/Sonne " + (if (swErr.isEmpty()) "–" else swErr) + "]")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur leicht zusätzlich belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei zusätzlich belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
@@ -845,7 +845,7 @@ object Extras {
     private fun fetchSolarWind(): Pair<Map<Long, Double>, Map<Long, Double>>? {
         return try {
             val d0 = java.time.LocalDate.now(berlin)
-            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: return null
+            val pkg = forecastPackage(listOf(d0, d0.plusDays(3))) ?: run { swErr = "Abruf fehlgeschlagen"; return null }
             fun hourly(vararg keys: String): Map<Long, Double> {
                 val sum = HashMap<Long, DoubleArray>()
                 for (k in keys) pkg[k]?.forEach { (t, v) -> val a = sum.getOrPut(t / 3600L * 3600L) { DoubleArray(2) }; a[0] += v; a[1] += 1.0 }
@@ -853,8 +853,8 @@ object Extras {
                 return sum.mapValues { it.value[0] / (it.value[1] / keys.size).coerceAtLeast(1.0) }
             }
             val sol = hourly("solar"); val wnd = hourly("wind_onshore", "wind_offshore")
-            if (sol.isEmpty() || wnd.isEmpty()) null else sol to wnd
-        } catch (e: Exception) { null }
+            if (sol.isEmpty() || wnd.isEmpty()) { swErr = "Solar ${sol.size} / Wind ${wnd.size} Stunden"; null } else { swErr = ""; sol to wnd }
+        } catch (e: Exception) { swErr = (e.message ?: e.javaClass.simpleName).take(60); null }
     }
 
     private var renFcCache: Pair<Long, List<Pair<Long, Double>>>? = null
@@ -893,11 +893,15 @@ object Extras {
                 a[0] += r.getDouble(i); a[1] += 1.0
             }
             val out = sum.entries.map { it.key to it.value[0] / it.value[1] }
-            if (out.size < 6) null else out
+            if (out.size < 6) { renErr = "nur ${out.size} Stunden"; null } else { renErr = ""; out }
         } catch (e: Exception) {
+            renErr = (e.message ?: e.javaClass.simpleName).take(60)
             null
         }
     }
+
+    @Volatile var renErr: String = ""
+    @Volatile var swErr: String = ""
 
     /** Hängt hinter den letzten Messwert bis jetzt vorläufige Punkte an: Solar und Wind aus der Prognose, alles andere fortgeschrieben. */
     private fun forecastMapDays(type: String, days: List<LocalDate>): java.util.TreeMap<Long, Double> {
