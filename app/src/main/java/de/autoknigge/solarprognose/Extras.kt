@@ -278,7 +278,7 @@ object Extras {
                     val cw = cap?.windGw
                     if (sw != null && cw != null && cw > 0.0) {
                         val ws = (lo..hi).mapNotNull { sw.second[hrs[it]] }
-                        if (ws.isNotEmpty()) parts.add("Windräder zu " + Calc.fmt0(Math.min(100.0, ws.average() / (cw * 1000.0) * 100.0)) + " % ausgelastet")
+                        if (ws.isNotEmpty()) parts.add("Windräder produzieren " + Calc.fmt0(Math.min(100.0, ws.average() / (cw * 1000.0) * 100.0)) + " % ihrer Nennleistung")
                     }
                     val bfts = (lo..hi).mapNotNull { localWind[hrs[it]]?.let { w -> bft(w) } }
                     if (bfts.isNotEmpty()) {
