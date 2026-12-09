@@ -276,7 +276,7 @@ object Extras {
                 }
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
-                    val grid = if (superSurplus) "Starkes Überangebot an $srcFull" else "Hohes Angebot an $srcFull"
+                    val grid = if (superSurplus) "Starkes Überangebot an Ökostrom, vor allem $srcFull" else "Hoher Ökostrom-Anteil, vor allem $srcFull"
                     val why = if (wk && night) "$grid in der ${if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht"} (Industrie steht, geringe Last), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (wk) "$grid und $fw (Industrie braucht weniger Strom), das Netz wird durch deinen Ladevorgang stark entlastet"
                         else if (night && superSurplus) "$grid bei geringer nächtlicher Last, das Netz wird durch deinen Ladevorgang entlastet"
@@ -319,10 +319,10 @@ object Extras {
             val fwT = if (nd.dayOfWeek.value >= 5) "Wochenende" else "Feiertag"
             val why = if (freeNight) (if (fwT == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet"
                 else if (low) "Wenig Wind und Sonne, aber geringe nächtliche Last (Industrie steht): das Netz wird durch deinen Ladevorgang etwas stärker belastet"
-                else "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur überschaubar belastet"
+                else "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur überschaubar belastet"
             return ChargePlan(solarRes, nightWin to why, if (dark) tip else null, false, true, fwT, false)
         }
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiges Angebot an " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur überschaubar belastet" else "Mäßiges Angebot an " + bestSrc + ": das Netz wird dabei überschaubar belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur überschaubar belastet" else "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ": das Netz wird dabei überschaubar belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Windstärke nach Beaufort aus km/h. */
