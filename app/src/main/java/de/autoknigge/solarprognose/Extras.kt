@@ -177,6 +177,9 @@ object Extras {
         // Wind am Standort je Stunde (km/h, 100 m) aus der Prognose der Anlage
         val localWind = HashMap<Long, Double>()
         for (dd in days) for (h in dd.hours) if (h.wind >= 0.0) localWind[epochAt(dd.date, h.hour - 1)] = h.wind
+        // Sonne am Standort je Stunde (W, Anlage): zeigt, ob im Fenster überhaupt Tageslicht ist
+        val localSun = HashMap<Long, Double>()
+        for (dd in days) for (h in dd.hours) localSun[epochAt(dd.date, h.hour - 1)] = h.power
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
@@ -247,10 +250,13 @@ object Extras {
                 // Quelle nach Leistung im Fenster: Anteil Solar an Solar + Wind (Prognose); ohne Prognose nach Uhrzeit
                 val solSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.first[hrs[it]] ?: 0.0 }
                 val wndSum = if (sw == null) 0.0 else (lo..hi).sumOf { sw.second[hrs[it]] ?: 0.0 }
-                val src = if (sw != null && solSum + wndSum > 0.0) {
+                val srcRaw = if (sw != null && solSum + wndSum > 0.0) {
                     val sf = solSum / (solSum + wndSum)
                     if (sf < 0.15) "Windstrom" else if (sf > 0.85) "Solarstrom" else "Wind- und Solarstrom"
                 } else if (windOnly) "Windstrom" else "Wind- und Solarstrom"
+                // Solarstrom nur nennen, wenn im Fenster mindestens 3 Stunden Tageslicht sind (Anlage vor Ort liefert), sonst ist es im Winter am späten Nachmittag kein Thema
+                val sunHours = (lo..hi).count { (localSun[hrs[it]] ?: 0.0) > 0.0 }
+                val src = if (srcRaw == "Wind- und Solarstrom" && sunHours < 3) "Windstrom" else srcRaw
                 // Windstärke am Standort (Bft) und Auslastung der Windräder (Prognose, Deutschland) nennen, wenn Wind im Spiel ist
                 val windInfo = run {
                     if (!src.contains("Wind")) return@run ""
