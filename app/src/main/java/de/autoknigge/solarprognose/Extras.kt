@@ -179,7 +179,8 @@ object Extras {
         for (dd in days) for (h in dd.hours) if (h.wind >= 0.0) localWind[epochAt(dd.date, h.hour - 1)] = h.wind
         // Sonne am Standort je Stunde (W, Anlage): zeigt, ob im Fenster überhaupt Tageslicht ist
         val localSun = HashMap<Long, Double>()
-        for (dd in days) for (h in dd.hours) localSun[epochAt(dd.date, h.hour - 1)] = h.power
+        // Nur Stunden mit nennenswertem Ertrag zählen: mindestens 30 % der stärksten Stunde des Tages (Restlicht am späten Nachmittag zählt nicht)
+        for (dd in days) { val mx = dd.hours.maxOfOrNull { it.power } ?: 0.0; for (h in dd.hours) if (mx > 0.0 && h.power >= 0.3 * mx) localSun[epochAt(dd.date, h.hour - 1)] = h.power }
         val priceMap = HashMap<Long, Double>()
         prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
         val hrs = (renMap.keys + priceMap.keys).filter { it + 3600 > nowSec && it < horizonEnd }.sorted()
