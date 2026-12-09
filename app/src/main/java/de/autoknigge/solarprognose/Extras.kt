@@ -263,6 +263,11 @@ object Extras {
                 }
                 val midday = src == "Solarstrom" && (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 10..16 } >= (hi - lo + 1) * 0.7
                 val srcFull = (if (midday) "Solarstrom zur Mittagsspitze" else src) + (if (windInfo.isNotEmpty()) " ($windInfo)" else "")
+                if (surplus && !(blockRen != null && blockRen >= 50.0)) {
+                    // Nur der Börsenpreis ist niedrig, Wind und Sonne bestätigen es nicht: neutral formulieren, kein "Überangebot" behaupten
+                    val why = if (wk) "Günstiger Börsenpreis und $fw (Industrie braucht weniger Strom), geringe Netzauslastung" else "Günstiger Börsenpreis, geringe Netzauslastung"
+                    return ChargePlan(solarRes, (win + " Uhr") to why, null, false, night, fw, evening)
+                }
                 if (surplus) {
                     // Nur bei echtem Überangebot: das Netz wird durch das Laden entlastet
                     val grid = if (superSurplus) "Starkes Überangebot an $srcFull" else "Hohes Angebot an $srcFull"
@@ -275,7 +280,8 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night, fw, evening)
                 }
                 if (wk) {
-                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) (if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "$fw: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), null, false, night, fw, evening)
+                    val wkTip = if (blockRen != null && blockRen < 25.0) "Wegen der Dunkelflaute (wenig Wind und Sonne) ist Strom zurzeit knapp, du kannst aber den geringeren Strombedarf " + (if (night) "in dieser Nacht" else "an diesem Tag") + " nutzen: nur so viel laden wie nötig" else null
+                    return ChargePlan(solarRes, (win + " Uhr") to (if (night) (if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "$fw: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), wkTip, false, night, fw, evening)
                 }
                 bestRen = blockRen
                 bestBlockPrice = blockPrice
