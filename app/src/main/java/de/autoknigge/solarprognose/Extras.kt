@@ -234,7 +234,7 @@ object Extras {
                 val evening = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh in 17..19 } >= 2
                 // Preiseinbruch zählt nur dann als Überangebot, wenn Wind und Sonne es bestätigen: in einer Dunkelflaute fällt der Preis nachts durch sinkende Last, nicht durch Überangebot
                 val dip = blockPrice != null && pMean != null && blockRen != null && blockRen >= 45.0 && (pMean - blockPrice) >= 0.2 * Math.abs(pMean) && (pMean - blockPrice) >= 1.0
-                val surplus = (blockRen != null && blockRen >= 50.0) || (blockPrice != null && blockPrice < (if (wk) 15.0 else 10.0)) || dip
+                val surplus = (blockRen != null && blockRen >= 50.0) || (blockPrice != null && blockPrice < 10.0) || dip
                 val superSurplus = (blockRen != null && blockRen >= 80.0) || (blockRen == null && blockPrice != null && blockPrice <= 0.5)
                 val windOnly = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 19 || hh < 7 } >= (hi - lo + 1) * 0.7
                 val night = (lo..hi).count { val hh = java.time.Instant.ofEpochSecond(hrs[it]).atZone(berlin).hour; hh >= 23 || hh < 6 } == (hi - lo + 1)
