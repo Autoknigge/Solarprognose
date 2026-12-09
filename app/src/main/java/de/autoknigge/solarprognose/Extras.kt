@@ -100,7 +100,7 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null, val ren: Double? = null)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null, val ren: Double? = null, val altRen: Double? = null)
 
     /** Bundesweite gesetzliche Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Himmelfahrt, Pfingstmontag, 3. Oktober, 25./26. Dezember). */
     fun isHoliday(d: LocalDate): Boolean {
@@ -128,10 +128,10 @@ object Extras {
             // Abend/Nacht senkt die Last zusätzlich: Industrie und Haushalte fahren herunter
             val nachtZusatz = if (z.hour in 19..23) " und die hereinbrechende Nacht senkt die Last zusätzlich" else if (z.hour < 6) " und die nächtliche Last ist gering" else ""
             val nowGrid = "jetzt" to ((if (exportGw >= 10.0) "Starker Stromüberschuss" else "Stromüberschuss") + ": Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet")
-            return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood })
+            return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood }, null, r0.ren)
         }
-        if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid)
-        return ChargePlan(r0.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r0.tip, false, true, r0.freeDay, false, altGrid)
+        if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid, null, far?.ren)
+        return ChargePlan(r0.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r0.tip, false, true, r0.freeDay, false, altGrid, null, far?.ren)
     }
 
     private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, horizonH: Int = 72, cap: Capacity? = null): ChargePlan? {

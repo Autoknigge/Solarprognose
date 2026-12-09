@@ -1381,7 +1381,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             }
         }
         row("⚡", "Netzstrom", blue, plan.grid)
-        row("⚡", "Später, bei Überangebot", blue, plan.alt)
+        row("⚡", if ((plan.altRen ?: 0.0) >= 80.0) "Optimal wäre später, bei ausgeprägtem Überangebot" else "Noch besser wäre später", blue, plan.alt)
         if (plan.evening) Text("Hinweis: Zwischen 17 und 20 Uhr ist die Netzlast am höchsten, lade wenn möglich früher oder später.", fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (Extras.renErr.isNotEmpty() || Extras.swErr.isNotEmpty())
