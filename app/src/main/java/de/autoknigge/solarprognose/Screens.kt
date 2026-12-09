@@ -568,8 +568,9 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 val renFc = remember { mutableStateOf<List<Pair<Long, Double>>?>(null) }
                 val swFc = remember { mutableStateOf<Pair<Map<Long, Double>, Map<Long, Double>>?>(null) }
                 val capFc = remember { mutableStateOf<Extras.Capacity?>(null) }
+                val exportFc = remember { mutableStateOf<Double?>(null) }
                 val fcCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-                LaunchedEffect(Unit) { renFc.value = Extras.loadRenForecast(fcCtx); swFc.value = Extras.loadSolarWindForecast(fcCtx); capFc.value = try { Extras.loadCapacity() } catch (e: Exception) { null } }
+                LaunchedEffect(Unit) { renFc.value = Extras.loadRenForecast(fcCtx); swFc.value = Extras.loadSolarWindForecast(fcCtx); capFc.value = try { Extras.loadCapacity() } catch (e: Exception) { null }; exportFc.value = try { Extras.netExportGw(Extras.loadMixSeries(0)) } catch (e: Exception) { null } }
                 if (eveningSwitch && d1 != null) TomorrowCard(adjDay(d1).kwh, adjDay(d1).sunH, firstKwh = run {
                     var cum = 0.0
                     var res: String? = null
@@ -638,7 +639,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 run {
                     val plan = Extras.chargePlan(
                         forecast.days.take(5).map { dd -> Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjDay(dd).kwh, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size))) },
-                        vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value, capFc.value
+                        vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value, capFc.value, exportFc.value
                     )
                     if (plan != null) ChargeCard(plan)
                 }
