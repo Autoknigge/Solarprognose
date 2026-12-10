@@ -670,22 +670,24 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         @Composable fun storage(label: String, name: String, load: String, color: Color) {
             val l = (series.v[load]?.let { if (s != null) it[s.coerceIn(0, n - 1)] else it.average() } ?: 0.0) / 1000.0
             val gv = avg(name) / 1000.0
-            Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
-                Row(Modifier.weight(0.66f).height(16.dp)) {
-                    Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
-                        if (l > 0.005) Box(Modifier.fillMaxWidth((l / scaleGw * 0.78).toFloat().coerceIn(0.01f, 1f)).height(14.dp).background(color))
+                Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.weight(0.42f).height(16.dp)) {
+                        Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
+                            if (l > 0.005) Box(Modifier.fillMaxWidth((l / scaleGw * 0.78).toFloat().coerceIn(0.01f, 1f)).height(14.dp).background(color))
+                        }
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF6A6A6A)))
+                        Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                            if (gv > 0.005) Box(Modifier.fillMaxWidth((gv / scaleGw * 0.78).toFloat().coerceIn(0.01f, 1f)).height(14.dp).background(color))
+                        }
                     }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF6A6A6A)))
-                    Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
-                        if (gv > 0.005) Box(Modifier.fillMaxWidth((gv / scaleGw * 0.78).toFloat().coerceIn(0.01f, 1f)).height(14.dp).background(color))
-                    }
+                    Text(
+                        "in " + Calc.fmt2(l) + " · out " + Calc.fmt2(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
+                        fontSize = 11.5.sp, color = LocalInk.current, modifier = Modifier.weight(0.58f).padding(start = 6.dp), maxLines = 1
+                    )
                 }
             }
-            Text(
-                "laden " + Calc.fmt2(l) + " GW · abgeben " + Calc.fmt2(gv) + " GW (" + Calc.fmt1(avg(name) / prod * 100.0) + " %)",
-                fontSize = 11.5.sp, color = LocalMuted.current
-            )
         }
         // Vorläufige Zeit: nur Solar, Wind und Last kommen aus der Prognose, alles andere ist der letzte Messwert (mit * gekennzeichnet)
         val vorlaeufig = s != null && series.estFrom in 1..s
