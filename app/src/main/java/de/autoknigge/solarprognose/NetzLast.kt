@@ -35,9 +35,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-private val NL_LAST = Color(0xFF98111E)
+private val NL_LAST = Color(0xFF6E001D)
 private val NL_WIND = Color(0xFF458CCC)
-private val NL_ERZ = Color(0xFF5BB450)
+private val NL_ERZ = Color(0xFF1D3825)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
 @Composable
@@ -93,7 +93,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
         val h = 112.dp
         Row(Modifier.fillMaxWidth()) {
             // feste Achse links
-            Canvas(Modifier.width(30.dp).height(h)) {
+            Canvas(Modifier.width(17.dp).height(h)) {
                 val p = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = axisPx; isAntiAlias = true; textAlign = android.graphics.Paint.Align.RIGHT }
                 val pad = 14.dp.toPx()
                 for (g in listOf(0.0, top / 2, top)) {
@@ -149,8 +149,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                         if (z.minute == 0 && z.hour % 3 == 0 && z.hour != 0) drawLine(Color(0x33000000), Offset(i * dx, 0f), Offset(i * dx, size.height - pad), 0.7.dp.toPx())
                     }
                     fun line(c: Color, v: (Int) -> Double?) {
-                        // weißer Saum unter der Linie: bleibt auf dem kräftigen Orange gut lesbar
-                        fun zeichne(p: Path) { drawPath(p, Color(0xCCFFFFFF), style = Stroke(4.5.dp.toPx())); drawPath(p, c, style = Stroke(2.2.dp.toPx())) }
+                        fun zeichne(p: Path) { drawPath(p, c, style = Stroke(2.2.dp.toPx())) }
                         var path: Path? = null
                         for (i in 0 until n) {
                             val gw = v(i)
@@ -162,6 +161,8 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                     }
                     line(NL_ERZ) { erz[it] }
                     line(NL_LAST) { lastAt(it) }
+                    // schmale Nulllinie
+                    drawLine(Color.Black, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), 1.dp.toPx())
                     // Auswahl
                     sel?.let { si -> drawLine(Color(0xFF111111), Offset(x(si), 0f), Offset(x(si), size.height - pad), 1.dp.toPx()) }
                 }
