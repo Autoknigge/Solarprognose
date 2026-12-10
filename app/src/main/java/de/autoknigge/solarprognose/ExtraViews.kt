@@ -692,7 +692,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         MIX_GROUPS_UI.forEach {
             val alt = if (vorlaeufig && it != "Wind" && it != "Solar") "*" else ""
             if (it == "Pumpspeicher") storage(it + alt, it, "PumpLaden", colors[it] ?: Color.Gray)
-            else if (it == "Batterie") storage("Batteriespeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
+            else if (it == "Batterie") storage("Akkuspeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
             else bar(it, it + alt)
         }
         if (series.hasTrade) {
