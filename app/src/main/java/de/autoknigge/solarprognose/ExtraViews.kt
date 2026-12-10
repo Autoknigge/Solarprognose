@@ -723,7 +723,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val defizit = gi >= 0.05
             val gw = if (defizit) gi else ge
             if (gw >= 0.05) {
-                val farbe = if (defizit) Color(0xFF98111E) else Color(0xFF004C00)
+                val farbe = if (defizit) Color(0xFF7F1734) else Color(0xFF06402B)
                 extraBar("Noch nicht zugeordnet", gw, farbe)
                 Text(
                     if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
