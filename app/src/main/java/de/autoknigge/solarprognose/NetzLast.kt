@@ -33,7 +33,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-private val NL_LAST = Color(0xFFF94001)
+private val NL_LAST = Color(0xFF98111E)
 private val NL_ERZ = Color(0xFF5BB450)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
