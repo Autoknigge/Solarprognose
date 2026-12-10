@@ -723,7 +723,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val defizit = gi >= 0.05
             val gw = if (defizit) gi else ge
             if (gw >= 0.05) {
-                val farbe = if (defizit) Color(0xFF7F1734) else Color(0xFF06402B)
+                val farbe = if (defizit) Color(0xFF98111E) else Color(0xFF004C00)
                 extraBar("Noch nicht zugeordnet", gw, farbe)
                 Text(
                     if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
@@ -748,7 +748,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 fontSize = 11.sp, color = if (series.tradeSrc.startsWith("Handel")) Color(0xFFF59E1B) else LocalMuted.current
             )
             val net = (avg("Import") - avg("Export")) / 1000.0
-            if (Math.abs(net) >= 0.005) extraBar(if (net >= 0) "Netto-Import" else "Netto-Export", Math.abs(net), if (net >= 0) Color(0xFF7F1734) else Color(0xFF06402B))
+            if (Math.abs(net) >= 0.005) extraBar(if (net >= 0) "Netto-Import" else "Netto-Export", Math.abs(net), if (net >= 0) Color(0xFF98111E) else Color(0xFF004C00))
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }
