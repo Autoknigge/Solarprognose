@@ -601,11 +601,191 @@ async function xb(url, env, ctx) {
   return json({ plan, phys, stat: st ? xbStatSummary(st.text) : null });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Netz-Wegweiser: Statistik "Wann ist das Netz entspannt?" aus 2,5 Jahren Day-Ahead-Preisen.
+// Der Preis dient als Messwert für die Netzlage (knapp = teuer, reichlich = billig), die App zeigt keine Beträge.
+// Index = Stundenpreis / gleitender Mittelwert (Median der Tagesmittel ±45 Tage), damit Brennstoffpreise das Niveau nicht verzerren.
+// Stufen: Index < 0,75 entlastet, > 1,25 angespannt, sonst normal. Gezählt je Tagestyp × Kalenderwoche × Stunde.
+// Tagestypen: 0 Mo, 1 Di–Do, 2 Fr, 3 Sa, 4 So, 5 Feiertag, 6 Brückentag, 7 24./31.12. (5–7 ohne Jahreszeit).
+// ---------------------------------------------------------------------------------------------
+const WG_KEY = "wegweiser:v1";
+const WG_LOCK = "wegweiser:lock";
+const WG_LO = 0.75;
+const WG_HI = 1.25;
+
+function wgEaster(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return Math.floor(Date.UTC(y, mo - 1, da) / 86400000);
+}
+const wgHolCache = {};
+function wgHolidays(y) {
+  if (wgHolCache[y]) return wgHolCache[y];
+  const dn = (m, d) => Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  const e = wgEaster(y);
+  const s = new Set([dn(1, 1), dn(5, 1), dn(10, 3), dn(10, 31), dn(12, 25), dn(12, 26), e - 2, e + 1, e + 39, e + 50]);
+  wgHolCache[y] = s;
+  return s;
+}
+function wgIsHoliday(dayNum) {
+  const y = new Date(dayNum * 86400000).getUTCFullYear();
+  return wgHolidays(y).has(dayNum);
+}
+function wgDayType(dayNum) {
+  const dt = new Date(dayNum * 86400000);
+  const m = dt.getUTCMonth() + 1, d = dt.getUTCDate();
+  const wd = (dayNum + 4) % 7; // 0 = Sonntag
+  if (m === 12 && (d === 24 || d === 31)) return 7;
+  if (wgIsHoliday(dayNum)) return 5;
+  if ((wd === 5 && wgIsHoliday(dayNum - 1)) || (wd === 1 && wgIsHoliday(dayNum + 1))) return 6;
+  if (wd === 1) return 0;
+  if (wd >= 2 && wd <= 4) return 1;
+  if (wd === 5) return 2;
+  if (wd === 6) return 3;
+  return 4;
+}
+function wgBerlinOffset(ts) {
+  const y = new Date(ts * 1000).getUTCFullYear();
+  const lastSun = (mon0) => {
+    const last = new Date(Date.UTC(y, mon0 + 1, 0));
+    return Date.UTC(y, mon0, last.getUTCDate() - last.getUTCDay(), 1) / 1000;
+  };
+  return ts >= lastSun(2) && ts < lastSun(9) ? 2 : 1;
+}
+function wgB36(n, w) {
+  return Math.max(0, Math.round(n)).toString(36).padStart(w, "0");
+}
+
+async function wegweiserBuild(env) {
+  const t1 = Date.parse(berlinDate(0) + "T00:00:00Z");
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const hours = new Map(); // "dayNum:hour" -> [Summe, Anzahl]
+  let got = 0;
+  for (let i = 2; i >= 0; i--) {
+    const start = iso(t1 - (i + 1) * 300 * 86400000);
+    const end = i === 0 ? berlinDate(2) : iso(t1 - i * 300 * 86400000);
+    const up = await ecUpstream(`https://api.energy-charts.info/price?bzn=DE-LU&start=${start}&end=${end}`);
+    if (up.error) continue;
+    let d;
+    try { d = JSON.parse(up.text); } catch (e) { continue; }
+    const us = d.unix_seconds || [], pr = d.price || [];
+    for (let k = 0; k < us.length && k < pr.length; k++) {
+      if (pr[k] === null || pr[k] === undefined) continue;
+      const loc = us[k] + wgBerlinOffset(us[k]) * 3600;
+      const dayNum = Math.floor(loc / 86400);
+      const key = dayNum * 24 + Math.floor((loc % 86400) / 3600);
+      const h = hours.get(key);
+      if (h) { h[0] += pr[k]; h[1]++; } else hours.set(key, [pr[k], 1]);
+      got++;
+    }
+  }
+  if (got < 200 * 24) return { error: "zu wenig Daten (" + got + ")" };
+  // Tage zusammenstellen
+  const days = new Map(); // dayNum -> Float64Array(24) NaN
+  for (const [key, v] of hours) {
+    const dayNum = Math.floor(key / 24), hr = key - dayNum * 24;
+    let a = days.get(dayNum);
+    if (!a) { a = new Float64Array(24).fill(NaN); days.set(dayNum, a); }
+    a[hr] = v[0] / v[1];
+  }
+  const mean = new Map();
+  for (const [dn, a] of days) {
+    let s = 0, n = 0;
+    for (let h = 0; h < 24; h++) if (!Number.isNaN(a[h])) { s += a[h]; n++; }
+    if (n >= 20) mean.set(dn, s / n);
+  }
+  const allMeans = [...mean.values()].sort((x, y) => x - y);
+  const globalMed = allMeans[Math.floor(allMeans.length / 2)] || 80;
+  const med = (dn) => {
+    const v = [];
+    for (let k = dn - 45; k <= dn + 45; k++) { const m = mean.get(k); if (m !== undefined) v.push(m); }
+    if (v.length < 15) return Math.max(25, globalMed);
+    v.sort((x, y) => x - y);
+    return Math.max(25, v[Math.floor(v.length / 2)]);
+  };
+  const NB = [53, 53, 53, 53, 53, 1, 1, 1];
+  const off = [];
+  let tot = 0;
+  for (let t = 0; t < 8; t++) { off.push(tot); tot += NB[t] * 24; }
+  const cnt = new Uint16Array(tot * 3);
+  const sum = new Float64Array(tot);
+  const dayList = [...mean.keys()].sort((x, y) => x - y);
+  const lastDay = dayList[dayList.length - 1];
+  const mCache = new Map();
+  for (const dn of dayList) {
+    const m = med(dn);
+    mCache.set(dn, m);
+    const a = days.get(dn);
+    const t = wgDayType(dn);
+    let bin = 0;
+    if (t < 5) {
+      const y = new Date(dn * 86400000).getUTCFullYear();
+      bin = Math.min(52, Math.floor((dn - Math.floor(Date.UTC(y, 0, 1) / 86400000)) / 7));
+    }
+    for (let h = 0; h < 24; h++) {
+      if (Number.isNaN(a[h])) continue;
+      const idx = a[h] / m;
+      const lv = idx < WG_LO ? 0 : idx > WG_HI ? 2 : 1;
+      const c = off[t] + bin * 24 + h;
+      cnt[c * 3 + lv]++;
+      sum[c] += idx;
+    }
+  }
+  let out = "";
+  for (let c = 0; c < tot; c++) {
+    const n = cnt[c * 3] + cnt[c * 3 + 1] + cnt[c * 3 + 2];
+    out += wgB36(Math.min(35, cnt[c * 3]), 1) + wgB36(Math.min(35, cnt[c * 3 + 1]), 1) + wgB36(Math.min(35, cnt[c * 3 + 2]), 1);
+    out += n ? wgB36(Math.min(1295, Math.max(0, (sum[c] / n) * 100)), 2) : "00";
+  }
+  // letzte 21 Tage als Index in Prozent (zwei Zeichen je Stunde, "--" = fehlt)
+  const recent = [];
+  for (let dn = lastDay - 20; dn <= lastDay + 2; dn++) {
+    const a = days.get(dn);
+    if (!a) continue;
+    const m = mCache.get(dn) || med(dn);
+    let v = "";
+    for (let h = 0; h < 24; h++) v += Number.isNaN(a[h]) ? "--" : wgB36(Math.min(1295, Math.max(0, (a[h] / m) * 100)), 2);
+    recent.push({ d: iso(dn * 86400000), v });
+  }
+  return { text: JSON.stringify({ v: 1, built: Date.now(), lo: WG_LO, hi: WG_HI, m: Math.round(mCache.get(lastDay) || globalMed), d: out, r: recent }) };
+}
+
+async function wegweiserRefresh(env, force) {
+  if (!env || !env.CACHE) return null;
+  const cur = await kvRead(env, WG_KEY);
+  if (!force && cur && Date.now() - cur.t < 20 * 3600 * 1000) return cur.text;
+  const lock = await kvRead(env, WG_LOCK);
+  if (lock && Date.now() - lock.t < 10 * 60 * 1000) return cur ? cur.text : null;
+  try { await env.CACHE.put(WG_LOCK, "1", { expirationTtl: 600, metadata: { t: Date.now() } }); } catch (e) {}
+  const r = await wegweiserBuild(env);
+  if (r.error) return cur ? cur.text : null;
+  try { await env.CACHE.put(WG_KEY, r.text, { expirationTtl: 4 * 86400, metadata: { t: Date.now() } }); } catch (e) {}
+  return r.text;
+}
+
+async function wegweiser(env, ctx) {
+  if (!env || !env.CACHE) return json({ error: "kein_speicher" }, 503);
+  const cur = await kvRead(env, WG_KEY);
+  if (cur) {
+    if (Date.now() - cur.t > 20 * 3600 * 1000) ctx.waitUntil(wegweiserRefresh(env, false));
+    return new Response(cur.text, { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=1800" } });
+  }
+  const text = await wegweiserRefresh(env, false);
+  if (!text) return json({ error: "noch_nicht_bereit" }, 503);
+  return new Response(text, { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=300" } });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
     if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
-    else await warm(env);
+    else {
+      await warm(env);
+      await wegweiserRefresh(env, false);
+    }
   },
   async fetch(request, env, ctx) {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
@@ -620,6 +800,7 @@ export default {
     if (url.pathname === "/yearly") return yearly(url, ctx);
     if (url.pathname === "/xb") return xb(url, env, ctx);
     if (url.pathname === "/prices") return prices(url, ctx, env);
+    if (url.pathname === "/wegweiser") return wegweiser(env, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });
     return json({ error: "not_found" }, 404);

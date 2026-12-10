@@ -59,6 +59,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var mixSeries by mutableStateOf<Map<Int, MixSeries>>(emptyMap())
     var mixFailed by mutableStateOf<Set<Int>>(emptySet())
         private set
+    var wegweiser by mutableStateOf<WgData?>(null)
+    var wegweiserFailed by mutableStateOf(false)
+        private set
 
     var groups by mutableStateOf(store.groups)
         private set
@@ -94,6 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fetchedAt = sel.firstOrNull()?.let { if (raws.containsKey(it.id)) Repo.cachedTime(ctx, it) else 0L } ?: 0L
         years = sel.mapNotNull { p -> Extras.cachedYear(ctx, p)?.let { p.id to it } }.toMap()
         prices = Extras.cachedPrices(ctx)
+        if (wegweiser == null) wegweiser = Wegweiser.cached(ctx)
     }
 
     /** Jahreswerte und Börsenpreise sind Zugaben: Fehler dabei stören die Hauptansicht nicht. */
@@ -149,6 +153,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadMixRange(0)
         if (mixRange != 0) loadMixRange(mixRange)
         if (mixSeries.containsKey(11)) loadMixRange(11)
+        if (wegweiser != null) loadWegweiser(false)
+    }
+
+    fun ensureWegweiser() {
+        if (wegweiser == null) loadWegweiser(false)
+    }
+
+    fun retryWegweiser() = loadWegweiser(true)
+
+    private fun loadWegweiser(force: Boolean) {
+        wegweiserFailed = false
+        viewModelScope.launch {
+            try {
+                val d = Wegweiser.load(ctx, force)
+                if (d != null) wegweiser = d else if (wegweiser == null) wegweiserFailed = true
+            } catch (e: Exception) {
+                if (wegweiser == null) wegweiserFailed = true
+            }
+        }
     }
 
     /** Lädt die Reihe für den Bereich, falls noch nicht vorhanden. */
