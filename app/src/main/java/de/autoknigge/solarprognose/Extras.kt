@@ -1018,13 +1018,13 @@ object Extras {
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
         val n = s.t.size
-        if (n < 2) return s
+        if (n < 2) { mixDiag = "zu wenige Messpunkte"; return s }
         val stepS = s.t[n - 1] - s.t[n - 2]
-        if (stepS != 900L) return s
+        if (stepS != 900L) { mixDiag = "Messraster ist nicht 15 Minuten (" + stepS + " s)"; return s }
         val now = System.currentTimeMillis() / 1000
         val lastT = s.t[n - 1]
         val add = ((now - lastT) / 900).toInt().coerceAtMost(24)
-        if (add < 1) return s
+        if (add < 1) { mixDiag = "Messwert ist aktuell, nichts aufzufüllen"; return s }
         val hourNow = java.time.ZonedDateTime.now(berlin).hour
         val solarNow = s.v["Solar"]?.get(n - 1) ?: 0.0
         val pkg = forecastPackage(days)
@@ -1147,9 +1147,9 @@ object Extras {
         if (s.estFrom in 0 until s.t.size) return@withContext s
         // Letzter Messwert von heute, oder (kurz nach Mitternacht, wenn die Daten hinterherhinken) von gestern: dann beide Tage der Prognose nutzen
         val lastDay = Instant.ofEpochSecond(s.t.last()).atZone(berlin).toLocalDate()
-        if (lastDay != today && lastDay != today.minusDays(1)) return@withContext s
+        if (lastDay != today && lastDay != today.minusDays(1)) { mixDiag = "Messreihe weder von heute noch von gestern"; return@withContext s }
         val days = if (lastDay == today) listOf(today) else listOf(today.minusDays(1), today)
-        mixDiag = ""
+        mixDiag = "Fortschreibung läuft …"
         val e = try { extendToNow(s, days) } catch (ex: Exception) { mixDiag = "Fehler: " + ex.javaClass.simpleName + " " + (ex.message ?: ""); s }
         if (e !== s) synchronized(mixCache) { mixCache[0] = System.currentTimeMillis() to e }
         e
