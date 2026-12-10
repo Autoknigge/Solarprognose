@@ -1037,6 +1037,10 @@ object Extras {
         val wind = java.util.TreeMap<Long, Double>()
         val windParts = listOf("wind_onshore", "wind_offshore").map { fc(it) }
         // Ohne Windprognose keine vorläufigen Punkte: sonst bliebe der letzte Wind-Messwert stehen und die Bilanz kippt in einen riesigen Import
+        fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
+            val e = m.floorEntry(ts) ?: return null
+            return if (ts - e.key <= 3600L) e.value else null
+        }
         // Fehlt nur Land ODER See, wird dieser Teil vom letzten Messwert fortgeschrieben (Gesamtwind minus Prognose des anderen Teils zum letzten Messzeitpunkt)
         val fehlend = windParts.count { it.isEmpty() }
         val lastWind = s.v["Wind"]?.get(n - 1)
@@ -1058,10 +1062,6 @@ object Extras {
             return windRest * faktor
         }
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import
-        fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
-            val e = m.floorEntry(ts) ?: return null
-            return if (ts - e.key <= 3600L) e.value else null
-        }
         val t2 = LongArray(n + add) { if (it < n) s.t[it] else lastT + 900L * (it - n + 1) }
         val v2 = HashMap<String, DoubleArray>()
         for ((k, arr) in s.v) {
