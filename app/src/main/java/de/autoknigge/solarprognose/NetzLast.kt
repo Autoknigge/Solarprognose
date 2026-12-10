@@ -40,7 +40,8 @@ private val NL_ERZ = Color(0xFF5BB450)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
 @Composable
-fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Unit = {}) {
+fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onRetry: () -> Unit = {}) {
+    val series = remember(week, tag) { if (week != null && tag != null) mergeMix(week, tag) else week }
     val zone = remember { ZoneId.of("Europe/Berlin") }
     SectionCard(
         title = "Netzlast und Erzeugung",
@@ -161,4 +162,20 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
         }
         Text("Seitlich wischen · Tippen zeigt die Werte · Linien alle 3 Stunden", fontSize = 11.sp, color = LocalMuted.current)
     }
+}
+
+
+/** Hängt an die (um ein bis zwei Stunden verzögerte) Wochenreihe die Stundenwerte der Tagesreihe samt vorläufiger Fortschreibung an. */
+private fun mergeMix(base: MixSeries, ext: MixSeries): MixSeries {
+    val lastT = base.t.last()
+    val add = ext.t.indices.filter { ext.t[it] > lastT && ext.t[it] % 3600L == 0L }
+    if (add.isEmpty()) return base
+    val keys = base.v.keys.filter { ext.v.containsKey(it) }
+    val t = LongArray(base.t.size + add.size) { if (it < base.t.size) base.t[it] else ext.t[add[it - base.t.size]] }
+    val v = keys.associateWith { k ->
+        val b = base.v[k]!!; val e = ext.v[k]!!
+        DoubleArray(t.size) { if (it < b.size) b[it] else e[add[it - b.size]] }
+    }
+    val est = if (ext.estFrom >= 0) add.indexOfFirst { it >= ext.estFrom }.let { if (it < 0) -1 else base.t.size + it } else -1
+    return MixSeries(t, v, base.hasTrade, estFrom = est)
 }

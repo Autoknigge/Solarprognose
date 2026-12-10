@@ -726,7 +726,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 vm.mixSeries[0]?.let { GridNowCard(it) }
                 MixCard(vm.mixRange, vm.mixSeries[vm.mixRange], vm.mixRange in vm.mixFailed, vm.gas, vm.deWind?.let { Extras.windTrendDe(it, System.currentTimeMillis() / 1000) }) { vm.selectMix(it) }
                 LaunchedEffect(Unit) { vm.ensureMix(11) }
-                NetzLastCard(vm.mixSeries[11], 11 in vm.mixFailed) { vm.retryMix(11) }
+                NetzLastCard(vm.mixSeries[11], vm.mixSeries[0], 11 in vm.mixFailed) { vm.retryMix(11) }
                 SectionCard(
                     title = "Bewölkung und Temperatur",
                     bg = Color(0xFFD24E01),

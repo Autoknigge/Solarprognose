@@ -148,6 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         loadMixRange(0)
         if (mixRange != 0) loadMixRange(mixRange)
+        if (mixSeries.containsKey(11)) loadMixRange(11)
     }
 
     /** Lädt die Reihe für den Bereich, falls noch nicht vorhanden. */
