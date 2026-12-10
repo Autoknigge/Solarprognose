@@ -203,7 +203,7 @@ fun Tile(
             .padding(12.dp)
     ) {
         Column {
-            Text(label.uppercase(Locale.GERMAN), fontSize = 11.sp, letterSpacing = 0.8.sp, color = mutedColor)
+            Text(label.uppercase(Locale.GERMAN), fontSize = 11.sp, letterSpacing = 0.8.sp, color = mutedColor, maxLines = 1)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = inkColor)
                 if (unit != null) Text(" $unit", fontSize = 13.sp, color = mutedColor, modifier = Modifier.padding(bottom = 4.dp))
@@ -572,7 +572,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         Modifier.weight(1f).fillMaxHeight(), icon = t1?.let { Extras.kindOf(it) }, bg = TileTomorrow, mutedColor = Color(0xFFFFEBD6))
                 }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile("Summe " + dayList.size.toString() + " Tage", Calc.fmt0(total), "kWh", "Ø " + Calc.fmt1(total / dayList.size) + " kWh pro Tag", Modifier.weight(1f).fillMaxHeight())
+                    Tile("\u2211 nächste " + dayList.size.toString() + " Tage", Calc.fmt0(total), "kWh", "Ø " + Calc.fmt1(total / dayList.size) + " kWh pro Tag", Modifier.weight(1f).fillMaxHeight(), bg = Color(0xFF4A5D23), mutedColor = Color(0xFFE6EBD0), inkColor = Color.White)
                     Tile(dayList.size.toString() + "-Tage-Maximum am", Calc.weekday(best.date) + " " + Calc.dm(best.date), null, Calc.fmt1(best.kwh) + " kWh erwartet", Modifier.weight(1f).fillMaxHeight(), bg = Color(0xFFEE9F27), mutedColor = Color.Black, inkColor = Color.Black)
                 }
 
