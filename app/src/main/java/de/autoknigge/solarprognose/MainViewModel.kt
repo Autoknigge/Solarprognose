@@ -26,7 +26,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var raws by mutableStateOf<Map<String, Raw>>(emptyMap())
         private set
 
-    private var running by mutableIntStateOf(0)
+    var running by mutableIntStateOf(0)
+        private set
 
     val loading: Boolean get() = running > 0
 

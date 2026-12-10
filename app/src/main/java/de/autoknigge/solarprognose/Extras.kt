@@ -1157,7 +1157,7 @@ object Extras {
 
     /** range: 0 = Tag (heute, sonst gestern), 1 = Woche (7 Tage), 2 = Jahr (365 Tage). */
     suspend fun loadMixSeries(range: Int): MixSeries? = withContext(Dispatchers.IO) {
-        val ttl = when (range) { 0 -> 20L * 60 * 1000; 1 -> 60L * 60 * 1000; else -> 6L * 3600 * 1000 }
+        val ttl = when (range) { 0 -> 10L * 60 * 1000; 1 -> 60L * 60 * 1000; else -> 6L * 3600 * 1000 }
         synchronized(mixCache) { mixCache[range] }?.let { if (System.currentTimeMillis() - it.first < ttl) return@withContext it.second }
         val today = LocalDate.now(berlin)
         fun fetch(from: LocalDate, to: LocalDate, max: Int): MixSeries? {

@@ -1,5 +1,6 @@
 package de.autoknigge.solarprognose
 
+import androidx.lifecycle.repeatOnLifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -102,6 +103,17 @@ fun SolarRoot(activity: ComponentActivity) {
     var screen by remember { mutableStateOf(if (vm.plants.isEmpty()) Screen.Edit else Screen.Home) }
     var editId by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = screen != Screen.Home && vm.plants.isNotEmpty()) { screen = Screen.Home }
+    // Nur bei geöffneter App: Beim Öffnen oder Zurückkehren (auch aus dem Standby) werden Daten, die älter als 15 Minuten sind, sofort neu geladen,
+    // danach alle 15 Minuten, solange die App im Vordergrund ist. Im Standby und im Hintergrund passiert nichts.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        activity.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                val alt = System.currentTimeMillis() - vm.fetchedAt
+                if (vm.plants.isNotEmpty() && vm.running == 0 && alt > 15 * 60_000L) vm.refresh()
+                kotlinx.coroutines.delay(60_000L)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Forest).safeDrawingPadding()) {
         Box(Modifier.weight(1f)) {
