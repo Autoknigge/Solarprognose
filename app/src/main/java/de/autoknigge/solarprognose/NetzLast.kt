@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,8 +46,8 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
     val zone = remember { ZoneId.of("Europe/Berlin") }
     SectionCard(
         title = "Netzlast und Erzeugung",
-        bg = Color(0xFFF6A04D), borderColor = Color(0xFFE8B923), inkColor = Color(0xFF111111), mutedColor = Color(0xFF3A2A12), darken = 0f,
-        brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFF6A04D), 0.55f to Color(0xFFFFC670), 1f to Color(0xFFFFB257))
+        bg = Color(0xFFD24E01), borderColor = Color(0xFFE8B923), inkColor = Color.Black, mutedColor = Color.Black, darken = 0f,
+        brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913))
     ) {
         if (series == null || series.t.size < 6) {
             if (failed) Text("Daten gerade nicht erreichbar. Zum Wiederholen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
@@ -71,10 +72,14 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
             return String.format(Locale.GERMANY, "%s %02d.%02d. %02d:%02d Uhr", tag, z.dayOfMonth, z.monthValue, z.hour, z.minute)
         }
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-            Text("━ Last", fontSize = 11.5.sp, color = NL_LAST)
-            Text("━ Erzeugung", fontSize = 11.5.sp, color = NL_ERZ)
-            Text("▇ Wind", fontSize = 11.5.sp, color = NL_WIND)
-            Text("▇ Sonne", fontSize = 11.5.sp, color = Color(0xFFFFEE88), style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(0f, 0f), 4f)))
+            fun legende(sym: String, c: Color, name: String) = androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(color = c, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(sym) }
+                withStyle(androidx.compose.ui.text.SpanStyle(color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) { append(" " + name) }
+            }
+            Text(legende("━", NL_LAST, "Last"), fontSize = 12.sp)
+            Text(legende("━", NL_ERZ, "Erzeugung"), fontSize = 12.sp)
+            Text(legende("▇", NL_WIND, "Wind"), fontSize = 12.sp)
+            Text(legende("▇", Color(0xFFFFEE88), "Sonne"), fontSize = 12.sp)
         }
         Text(
             fmt(series.t[s]) + (if (series.estFrom in 0..s) " (vorläufig)" else "") + " · Last " + (lastAt(s)?.let { Calc.fmt1(it / 1000.0) + " GW" } ?: "–") +
@@ -89,7 +94,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
         Row(Modifier.fillMaxWidth()) {
             // feste Achse links
             Canvas(Modifier.width(30.dp).height(h)) {
-                val p = android.graphics.Paint().apply { color = android.graphics.Color.argb(255, 58, 58, 58); textSize = axisPx; isAntiAlias = true; textAlign = android.graphics.Paint.Align.RIGHT }
+                val p = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = axisPx; isAntiAlias = true; textAlign = android.graphics.Paint.Align.RIGHT }
                 val pad = 14.dp.toPx()
                 for (g in listOf(0.0, top / 2, top)) {
                     val y = size.height - pad - (size.height - pad - 4.dp.toPx()) * (g / top).toFloat()
@@ -109,11 +114,11 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                     fun x(i: Int) = (i + 0.5f) * dx
                     fun y(gw: Double) = size.height - pad - plotH * (gw / top).toFloat()
                     // Raster
-                    for (g in listOf(0.0, top / 2, top)) drawLine(Color(0x33000000), Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())
+                    for (g in listOf(0.0, top / 2, top)) drawLine(Color(0x55000000), Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())
                     // vorläufige Werte: dezentes Band
                     if (series.estFrom in 0 until n) drawRect(Color(0x1A000000), Offset(x(series.estFrom) - dx / 2, 0f), androidx.compose.ui.geometry.Size(size.width - (x(series.estFrom) - dx / 2), size.height - pad))
                     // Tagesgrenzen mit Wochentag
-                    val tp = android.graphics.Paint().apply { color = android.graphics.Color.argb(255, 58, 58, 58); textSize = axisPx; isAntiAlias = true }
+                    val tp = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = axisPx; isAntiAlias = true }
                     var prevDay = -1
                     for (i in 0 until n) {
                         val z = Instant.ofEpochSecond(series.t[i]).atZone(zone)
@@ -144,14 +149,16 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                         if (z.minute == 0 && z.hour % 3 == 0 && z.hour != 0) drawLine(Color(0x33000000), Offset(i * dx, 0f), Offset(i * dx, size.height - pad), 0.7.dp.toPx())
                     }
                     fun line(c: Color, v: (Int) -> Double?) {
+                        // weißer Saum unter der Linie: bleibt auf dem kräftigen Orange gut lesbar
+                        fun zeichne(p: Path) { drawPath(p, Color(0xCCFFFFFF), style = Stroke(4.5.dp.toPx())); drawPath(p, c, style = Stroke(2.2.dp.toPx())) }
                         var path: Path? = null
                         for (i in 0 until n) {
                             val gw = v(i)
-                            if (gw == null) { path?.let { drawPath(it, c, style = Stroke(2.dp.toPx())) }; path = null; continue }
+                            if (gw == null) { path?.let { zeichne(it) }; path = null; continue }
                             val pt = path
                             if (pt == null) path = Path().apply { moveTo(x(i), y(gw / 1000.0)) } else pt.lineTo(x(i), y(gw / 1000.0))
                         }
-                        path?.let { drawPath(it, c, style = Stroke(2.dp.toPx())) }
+                        path?.let { zeichne(it) }
                     }
                     line(NL_ERZ) { erz[it] }
                     line(NL_LAST) { lastAt(it) }
