@@ -45,8 +45,8 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
     val zone = remember { ZoneId.of("Europe/Berlin") }
     SectionCard(
         title = "Netzlast und Erzeugung",
-        bg = Color(0xFFE9E3D1), borderColor = Color(0xFFC9C2AB), inkColor = Color(0xFF111111), mutedColor = Color(0xFF3A3A3A), darken = 0f,
-        brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFE9E3D1), 1f to Color(0xFFF0ECE0))
+        bg = Color(0xFFF6A04D), borderColor = Color(0xFFE8B923), inkColor = Color(0xFF111111), mutedColor = Color(0xFF3A2A12), darken = 0f,
+        brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFF6A04D), 0.55f to Color(0xFFFFC670), 1f to Color(0xFFFFB257))
     ) {
         if (series == null || series.t.size < 6) {
             if (failed) Text("Daten gerade nicht erreichbar. Zum Wiederholen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
@@ -74,7 +74,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
             Text("━ Last", fontSize = 11.5.sp, color = NL_LAST)
             Text("━ Erzeugung", fontSize = 11.5.sp, color = NL_ERZ)
             Text("▇ Wind", fontSize = 11.5.sp, color = NL_WIND)
-            Text("▇ Sonne", fontSize = 11.5.sp, color = Color(0xFFE08A00))
+            Text("▇ Sonne", fontSize = 11.5.sp, color = Color(0xFFFFEE88), style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(0f, 0f), 4f)))
         }
         Text(
             fmt(series.t[s]) + (if (series.estFrom in 0..s) " (vorläufig)" else "") + " · Last " + (lastAt(s)?.let { Calc.fmt1(it / 1000.0) + " GW" } ?: "–") +
@@ -109,7 +109,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                     fun x(i: Int) = (i + 0.5f) * dx
                     fun y(gw: Double) = size.height - pad - plotH * (gw / top).toFloat()
                     // Raster
-                    for (g in listOf(0.0, top / 2, top)) drawLine(Color(0xFFD2CBB5), Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())
+                    for (g in listOf(0.0, top / 2, top)) drawLine(Color(0x33000000), Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())
                     // vorläufige Werte: dezentes Band
                     if (series.estFrom in 0 until n) drawRect(Color(0x1A000000), Offset(x(series.estFrom) - dx / 2, 0f), androidx.compose.ui.geometry.Size(size.width - (x(series.estFrom) - dx / 2), size.height - pad))
                     // Tagesgrenzen mit Wochentag
@@ -118,7 +118,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                     for (i in 0 until n) {
                         val z = Instant.ofEpochSecond(series.t[i]).atZone(zone)
                         if (z.dayOfYear != prevDay) {
-                            if (prevDay != -1) drawLine(Color(0xFFB9B196), Offset(i * dx, 0f), Offset(i * dx, size.height - pad), 1.dp.toPx())
+                            if (prevDay != -1) drawLine(Color(0x66000000), Offset(i * dx, 0f), Offset(i * dx, size.height - pad), 1.dp.toPx())
                             drawContext.canvas.nativeCanvas.drawText(listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[z.dayOfWeek.value - 1] + " " + z.dayOfMonth + "." + z.monthValue + ".", i * dx + 3.dp.toPx(), size.height - 2.dp.toPx(), tp)
                             prevDay = z.dayOfYear
                         }
@@ -136,9 +136,8 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                         for (i in n - 1 downTo 0) lineTo(x(i), y(wind[i] / 1000.0))
                         close()
                     }
-                    drawPath(solArea, androidx.compose.ui.graphics.Brush.linearGradient(
-                        0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913),
-                        start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+                    drawPath(solArea, Color(0xFFFFEE88))
+                    drawPath(solArea, Color.Black, style = Stroke(1.3.dp.toPx()))
                     // feine Linien alle 3 Stunden (ohne Mitternacht, dort steht die Tageslinie)
                     for (i in 0 until n) {
                         val z = Instant.ofEpochSecond(series.t[i]).atZone(zone)
