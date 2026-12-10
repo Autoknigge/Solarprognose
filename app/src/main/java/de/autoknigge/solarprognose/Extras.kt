@@ -208,6 +208,7 @@ object Extras {
         var bestEve = false
         var bestStart: Long? = null
         var bestSwGw: Double? = null
+        var bestNurWind = false
         if (hrs.size >= 6) {
             fun contiguous(i: Int) = hrs[i + 1] - hrs[i] == 3600L
             val useRen = hrs.count { renMap.containsKey(it) } >= hrs.size * 0.6
@@ -317,6 +318,8 @@ object Extras {
                 bestEve = evening
                 bestStart = hrs[lo]
                 bestSwGw = (lo..hi).mapNotNull { swAt(hrs[it]) }.let { if (it.isEmpty()) null else it.average() / 1000.0 }
+                // Nachts liefert die Sonne nichts: dann nur "Wind" nennen
+                bestNurWind = sw != null && (lo..hi).sumOf { sw.second[hrs[it]] ?: 0.0 } < 0.05 * (lo..hi).sumOf { (sw.first[hrs[it]] ?: 0.0) + (sw.second[hrs[it]] ?: 0.0) }
                 best = win
             }
         }
@@ -343,7 +346,7 @@ object Extras {
                 else "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ", aber geringe nächtliche Last (Industrie steht): das Netz wird dabei nur überschaubar belastet"
             return ChargePlan(solarRes, nightWin to why, if (dark) tip else null, false, true, fwT, false)
         }
-        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, Wind und Sonne liefern laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur überschaubar belastet" else "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ": das Netz wird dabei überschaubar belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
+        return ChargePlan(solarRes, best?.let { (it + " Uhr") to (if (unknown) (if (bestNight) (bestSwGw?.let { "Geringe nächtliche Last, " + (if (bestNurWind) "der Wind liefert" else "Wind und Sonne liefern") + " laut Prognose im Mittel " + Calc.fmt1(it) + " GW: das Netz wird durch deinen Ladevorgang kaum belastet" } ?: "Geringe nächtliche Last: das Netz wird durch deinen Ladevorgang kaum belastet") else (bestSwGw?.let { "Zeitraum mit geringer Netzbelastung nach Marktlage, " + (if (bestNurWind) "der Wind liefert" else "Wind und Sonne liefern") + " laut Prognose im Mittel " + Calc.fmt1(it) + " GW" } ?: "Zeitraum mit geringer Netzbelastung nach Marktlage")) else if (low) (if (bestNight) "Wenig Wind und Sonne, aber geringe nächtliche Last: das Netz wird durch deinen Ladevorgang etwas stärker belastet" else "Wenig Wind und Sonne: das Netz wird durch deinen Ladevorgang stärker belastet") else (if (bestNight) "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ", aber geringe nächtliche Last: das Netz wird dabei nur überschaubar belastet" else "Mäßiger Ökostrom-Anteil, vor allem " + bestSrc + ": das Netz wird dabei überschaubar belastet")) }, if (dark) tip else null, false, bestNight && best != null, "Wochenende", bestEve)
     }
 
     /** Netto-Export Deutschlands (GW) aus den letzten Punkten der Strommix-Reihe (Mittel der letzten 4 gültigen Werte); null ohne Handelsdaten. */
