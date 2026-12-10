@@ -116,7 +116,7 @@ object Extras {
             (d.monthValue == 12 && (d.dayOfMonth == 25 || d.dayOfMonth == 26))
     }
 
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null, windNowGw: Double? = null): ChargePlan? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null, windNowGw: Double? = null, lastNowGw: Double? = null, nightLastGw: Double? = null): ChargePlan? {
         // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
         val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24, cap) ?: return null
         val far = chargePlanCore(days, prices, ren, nowSec, sw, 72, cap)
@@ -128,9 +128,11 @@ object Extras {
             // Abend/Nacht senkt die Last zusätzlich: Industrie und Haushalte fahren herunter
             val nachtZusatz = if (z.hour in 19..23) " und die hereinbrechende Nacht senkt die Last zusätzlich" else if (z.hour < 6) " und die nächtliche Last ist gering" else ""
             val kopf = if (exportGw >= 10.0) "Starker Stromüberschuss" else "Stromüberschuss"
-            val windStark = windNowGw != null && windNowGw >= 15.0
+            // Wind zählt, wenn er mindestens die halbe Netzlast deckt (ohne bekannte Last: ab 20 GW)
+            val windAnteil = if (windNowGw != null && lastNowGw != null && lastNowGw > 1.0) windNowGw / lastNowGw else null
+            val windStark = windNowGw != null && (if (windAnteil != null) windAnteil >= 0.5 else windNowGw >= 20.0)
             val nowGrid = "jetzt" to (
-                if (windStark) kopf + " durch Wind: Er liefert aktuell ca. " + Calc.fmt0(windNowGw!!) + " GW, Deutschland exportiert ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
+                if (windStark) kopf + " durch Wind: Er liefert aktuell ca. " + Calc.fmt0(windNowGw!!) + " GW" + (windAnteil?.let { " (" + Calc.fmt0(it * 100) + " % der Netzlast)" } ?: "") + ", Deutschland exportiert ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
                 else kopf + ": Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
                 )
             return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood }, null, r0.ren, if (windStark) windNowGw else null)
@@ -140,9 +142,10 @@ object Extras {
         val nightStart = if (z.hour < 6) z.truncatedTo(java.time.temporal.ChronoUnit.HOURS) else z.toLocalDate().atTime(23, 0).atZone(berlin)
         val nightHours = (0 until 7).map { nightStart.plusHours(it.toLong()) }.filter { it.hour >= 23 || it.hour < 6 }
         val windNight = sw?.second?.let { m -> nightHours.mapNotNull { m[it.toEpochSecond()] }.takeIf { it.size >= 3 }?.average()?.div(1000.0) }
-        val windNachts = windNight != null && windNight >= 20.0
+        val nachtAnteil = if (windNight != null && nightLastGw != null && nightLastGw > 1.0) windNight / nightLastGw else null
+        val windNachts = windNight != null && (if (nachtAnteil != null) nachtAnteil >= 0.5 else windNight >= 20.0)
         val fenster = if (z.hour < 6) "jetzt–06 Uhr" else "heute 23–06 Uhr"
-        val text = if (windNachts) "Ab 23 Uhr ist die Netzlast am geringsten und der Wind liefert laut Prognose im Mittel " + Calc.fmt0(windNight!!) + " GW, das Netz wird durch deinen Ladevorgang entlastet"
+        val text = if (windNachts) "Ab 23 Uhr ist die Netzlast am geringsten und der Wind liefert laut Prognose im Mittel " + Calc.fmt0(windNight!!) + " GW" + (nachtAnteil?.let { " (" + Calc.fmt0(it * 100) + " % der typischen Nachtlast)" } ?: "") + ", das Netz wird durch deinen Ladevorgang entlastet"
             else "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet"
         return ChargePlan(r0.solar, fenster to text, r0.tip, false, true, r0.freeDay, false, altGrid, null, far?.ren, if (windNachts) windNight else null)
     }
@@ -372,6 +375,19 @@ object Extras {
     }
 
     /** Netto-Export Deutschlands (GW) aus den letzten Punkten der Strommix-Reihe (Mittel der letzten 4 gültigen Werte); null ohne Handelsdaten. */
+    /** Aktuelle Netzlast in GW (letzter gültiger Wert der Last-Reihe). */
+    fun lastNowGw(s: MixSeries?): Double? = s?.v?.get("Last")?.lastOrNull { !it.isNaN() && it > 1000.0 }?.div(1000.0)
+
+    /** Typische Nachtlast (23 bis 6 Uhr) der letzten Tage der Wochenreihe in GW. */
+    fun nightLoadGw(s: MixSeries?): Double? {
+        val l = s?.v?.get("Last") ?: return null
+        val vals = s.t.indices.filter { i ->
+            val h = java.time.Instant.ofEpochSecond(s.t[i]).atZone(berlin).hour
+            (h >= 23 || h < 6) && !l[i].isNaN() && l[i] > 1000.0
+        }.map { l[it] }
+        return if (vals.size < 6) null else vals.average() / 1000.0
+    }
+
     fun netExportGw(s: MixSeries?): Double? {
         if (s == null || !s.hasTrade) return null
         val im = s.v["Import"] ?: return null; val ex = s.v["Export"] ?: return null
