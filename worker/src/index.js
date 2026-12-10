@@ -367,7 +367,7 @@ async function fcnow(url, env, ctx) {
       // (Wenige Abrufe, weil Energy-Charts nur etwa 2 Anfragen pro Minute erlaubt.)
       const m = new Map();
       const nowSec = Date.now() / 1000;
-      for (const ft of ["day-ahead", "current"]) {
+      for (const ft of ["day-ahead", "current", "intraday"]) {
         const u = new URL("https://x/ec/public_power_forecast");
         u.searchParams.set("start", start);
         u.searchParams.set("end", endPlus);

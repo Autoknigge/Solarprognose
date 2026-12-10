@@ -981,6 +981,7 @@ object Extras {
             val o = JSONObject(Api.get(Api.proxy + "/fcnow?start=" + days.first() + "&end=" + days.last(), true))
             val t = o.getJSONArray("t")
             val out = HashMap<String, java.util.TreeMap<Long, Double>>()
+            pkgMissing = o.optJSONArray("missing")?.let { a -> (0 until a.length()).joinToString(", ") { a.getString(it) } } ?: ""
             for (key in listOf("solar", "wind_onshore", "wind_offshore", "load")) {
                 val a = o.optJSONArray(key) ?: continue
                 val m = java.util.TreeMap<Long, Double>()
@@ -1012,6 +1013,7 @@ object Extras {
 
     /** Kurzdiagnose zur Fortschreibung (wird unter dem Strommix angezeigt, solange Fehler auftreten). */
     @Volatile var mixDiag: String = ""
+    @Volatile var pkgMissing: String = ""
     @Volatile var xbStat: String = ""
 
     private fun extendToNow(s: MixSeries, days: List<LocalDate>): MixSeries {
@@ -1031,7 +1033,7 @@ object Extras {
         val loadFc = fc("load")
         run {
             fun last(m: java.util.TreeMap<Long, Double>?): String = if (m == null || m.isEmpty()) "–" else java.time.Instant.ofEpochSecond(m.lastKey()).atZone(berlin).toLocalTime().toString().take(5)
-            mixDiag = "Prognose " + (if (pkg == null) "Einzelabruf" else "Paket") + ": Land bis " + last(pkg?.get("wind_onshore")) + ", See bis " + last(pkg?.get("wind_offshore")) + ", Last bis " + last(loadFc)
+            mixDiag = (if (pkgMissing.isNotEmpty()) "Worker meldet fehlend: $pkgMissing · " else "") + "Prognose " + (if (pkg == null) "Einzelabruf" else "Paket") + ": Land bis " + last(pkg?.get("wind_onshore")) + ", See bis " + last(pkg?.get("wind_offshore")) + ", Last bis " + last(loadFc)
         }
         // Wind nur, wenn beide Teile (Land und See) vorliegen; sonst fehlt ein großer Teil und die Reihe wäre falsch
         val wind = java.util.TreeMap<Long, Double>()
