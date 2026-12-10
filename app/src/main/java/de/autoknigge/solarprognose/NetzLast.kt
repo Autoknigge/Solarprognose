@@ -35,7 +35,6 @@ import java.util.Locale
 
 private val NL_LAST = Color(0xFFF94001)
 private val NL_ERZ = Color(0xFF5BB450)
-private val NL_WS = Color(0x884B5A9E)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
 @Composable
@@ -66,7 +65,7 @@ fun NetzLastCard(series: MixSeries?) {
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             Text("━ Last", fontSize = 11.5.sp, color = NL_LAST)
             Text("━ Erzeugung", fontSize = 11.5.sp, color = NL_ERZ)
-            Text("▇ Wind + Sonne", fontSize = 11.5.sp, color = Color(0xFF8FA0E6))
+            Text("▇ Wind + Sonne", fontSize = 11.5.sp, color = Color(0xFFFFAD00))
         }
         Text(
             fmt(series.t[s]) + (if (series.estFrom in 0..s) " (vorläufig)" else "") + " · Last " + (lastAt(s)?.let { Calc.fmt1(it / 1000.0) + " GW" } ?: "–") +
@@ -121,7 +120,9 @@ fun NetzLastCard(series: MixSeries?) {
                         for (i in 0 until n) lineTo(x(i), y(ws[i] / 1000.0))
                         lineTo(x(n - 1), y(0.0)); close()
                     }
-                    drawPath(area, NL_WS)
+                    drawPath(area, androidx.compose.ui.graphics.Brush.linearGradient(
+                        0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913),
+                        start = Offset(0f, 0f), end = Offset(size.width, size.height)))
                     fun line(c: Color, v: (Int) -> Double?) {
                         var path: Path? = null
                         for (i in 0 until n) {
