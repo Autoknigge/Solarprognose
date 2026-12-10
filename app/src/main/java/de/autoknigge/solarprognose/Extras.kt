@@ -137,7 +137,11 @@ object Extras {
                 )
             return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood }, null, r0.ren, if (windStark) windNowGw else null)
         }
-        if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid, null, far?.ren)
+        if (z.hour >= 13) {
+            // Es gibt immer eine Empfehlung: fehlt jede Prognose (oder gibt es kein brauchbares Fenster), gilt die Nacht mit der geringsten Last
+            val g = r0.grid ?: ((if (z.hour >= 23) "jetzt–06 Uhr" else "heute 23–06 Uhr") to "Keine brauchbare Prognose zu Wind und Sonne: nachts ist die Netzlast am geringsten, lade nur so viel wie nötig")
+            return ChargePlan(r0.solar, g, r0.tip, r0.gridGood, r0.night || r0.grid == null, r0.freeDay, r0.evening, altGrid, null, far?.ren)
+        }
         // Nachtfenster: Wind laut Prognose im Mittel (nach Mitternacht läuft das Fenster schon)
         val nightStart = if (z.hour < 6) z.truncatedTo(java.time.temporal.ChronoUnit.HOURS) else z.toLocalDate().atTime(23, 0).atZone(berlin)
         val nightHours = (0 until 7).map { nightStart.plusHours(it.toLong()) }.filter { it.hour >= 23 || it.hour < 6 }
