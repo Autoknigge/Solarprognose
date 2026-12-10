@@ -1407,12 +1407,14 @@ object Extras {
     class GasStorage(val full: Double, val avg: Double?, val date: String, val delta: Double? = null)
 
     private var gasCache: Pair<Long, GasStorage>? = null
+    private var gasAvgKeep: Double? = null
 
     /** Füllstand der deutschen Gasspeicher (AGSI+/GIE) und Durchschnitt derselben Tage der letzten 5 Jahre. Ohne Schlüssel null. */
     suspend fun loadGas(): GasStorage? = withContext(Dispatchers.IO) {
         val key = BuildConfig.AGSI_KEY.trim()
         if (key.isBlank()) return@withContext null
-        gasCache?.let { if (System.currentTimeMillis() - it.first < 6L * 3600 * 1000) return@withContext it.second }
+        // Ohne Vergleichswert (5-Jahres-Mittel) nur kurz merken, damit der nächste Aufruf es erneut versucht
+        gasCache?.let { if (System.currentTimeMillis() - it.first < (if (it.second.avg != null) 6L * 3600 * 1000 else 5L * 60 * 1000)) return@withContext it.second }
         fun fetch(from: LocalDate, to: LocalDate): org.json.JSONArray? {
             val c = java.net.URL("https://agsi.gie.eu/api?country=de&from=$from&to=$to&size=20").openConnection() as java.net.HttpURLConnection
             c.connectTimeout = 15000
@@ -1451,13 +1453,22 @@ object Extras {
         for (n in 1..5) {
             try {
                 val dd = bd.minusYears(n.toLong())
-                val arr = fetch(dd, dd)
+                // AGSI+ begrenzt die Abfragen: bei Fehlschlag kurz warten und noch zweimal versuchen
+                var arr: org.json.JSONArray? = null
+                for (t in 0..2) {
+                    arr = try { fetch(dd, dd) } catch (e: Exception) { null }
+                    if (arr != null) break
+                    Thread.sleep(1500L * (t + 1))
+                }
                 val v = arr?.optJSONObject(0)?.optString("full")?.toDoubleOrNull()
                 if (v != null) past.add(v)
             } catch (e: Exception) {
             }
         }
-        val g = GasStorage(full, if (past.size >= 3) past.average() else null, bd.toString(), delta)
+        // Fehlte diesmal der Vergleich, den zuletzt bekannten Mittelwert weiterverwenden (er ändert sich nur langsam)
+        val avg = if (past.size >= 3) past.average() else gasAvgKeep
+        if (past.size >= 3) gasAvgKeep = avg
+        val g = GasStorage(full, avg, bd.toString(), delta)
         gasCache = System.currentTimeMillis() to g
         g
     }
