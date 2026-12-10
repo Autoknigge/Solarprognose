@@ -673,7 +673,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Row(Modifier.weight(0.42f).height(16.dp)) {
+                    Row(Modifier.weight(0.26f).height(16.dp)) {
                         Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
                             if (l > 0.005) Box(Modifier.fillMaxWidth((l / scaleGw * 0.78).toFloat().coerceIn(0.01f, 1f)).height(14.dp).background(color))
                         }
@@ -683,8 +683,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         }
                     }
                     Text(
-                        "in " + Calc.fmt2(l) + " · out " + Calc.fmt2(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
-                        fontSize = 11.5.sp, color = LocalInk.current, modifier = Modifier.weight(0.58f).padding(start = 6.dp), maxLines = 1
+                        "in " + Calc.fmt2(l) + " / out " + Calc.fmt2(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
+                        fontSize = 11.sp, color = LocalInk.current, modifier = Modifier.weight(0.74f).padding(start = 6.dp), maxLines = 1, softWrap = false
                     )
                 }
             }
