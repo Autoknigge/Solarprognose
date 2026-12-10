@@ -701,7 +701,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val defizit = gi >= 0.05
             val gw = if (defizit) gi else ge
             if (gw >= 0.05) {
-                val farbe = if (defizit) Color(0xFFD64545) else Color(0xFF3FA34D)
+                val farbe = if (defizit) Color(0xFF7F1734) else Color(0xFF06402B)
                 val pctL = gw * 1000.0 / prod * 100.0
                 val wL = ((pctL / top) * 0.78).toFloat().coerceIn(0.02f, 0.78f)
                 val text = Calc.fmt1(pctL) + " % · " + Calc.fmt1(gw) + " GW"
@@ -723,7 +723,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 Text(
                     if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
                     else "Grün: Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
-                    fontSize = 11.sp, color = farbe
+                    fontSize = 11.sp, color = LocalMuted.current
                 )
             }
         }
