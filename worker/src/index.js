@@ -659,29 +659,47 @@ function wgB36(n, w) {
   return Math.max(0, Math.round(n)).toString(36).padStart(w, "0");
 }
 
-async function wegweiserBuild(env) {
-  const t1 = Date.parse(berlinDate(0) + "T00:00:00Z");
-  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const hours = new Map(); // "dayNum:hour" -> [Summe, Anzahl]
+// Rohdaten in drei Stücken (je ein Energy-Charts-Abruf), einzeln im Speicher abgelegt, damit ein Lauf nie zu lang wird.
+function wgChunks() {
+  return [
+    { id: "a", start: "2024-07-01", end: "2025-05-01", ttl: 90 * 86400, fresh: Infinity },
+    { id: "b", start: "2025-05-01", end: "2026-03-01", ttl: 90 * 86400, fresh: Infinity },
+    { id: "c", start: "2026-03-01", end: berlinDate(2), ttl: 4 * 86400, fresh: 20 * 3600 * 1000 },
+  ];
+}
+
+// Ein Stück holen: Stundenmittel je Ortszeit-Stunde als {k: Schlüssel, p: Preis in 0,1 EUR/MWh}.
+async function wgFetchChunk(c) {
+  const up = await ecUpstream(`https://api.energy-charts.info/price?bzn=DE-LU&start=${c.start}&end=${c.end}`);
+  if (up.error) return null;
+  let d;
+  try { d = JSON.parse(up.text); } catch (e) { return null; }
+  const us = d.unix_seconds || [], pr = d.price || [];
+  const hours = new Map();
+  for (let k = 0; k < us.length && k < pr.length; k++) {
+    if (pr[k] === null || pr[k] === undefined) continue;
+    const loc = us[k] + wgBerlinOffset(us[k]) * 3600;
+    const key = Math.floor(loc / 86400) * 24 + Math.floor((loc % 86400) / 3600);
+    const h = hours.get(key);
+    if (h) { h[0] += pr[k]; h[1]++; } else hours.set(key, [pr[k], 1]);
+  }
+  if (hours.size < 24 * 20) return null;
+  const keys = [], vals = [];
+  for (const [key, v] of hours) { keys.push(key); vals.push(Math.round((v[0] / v[1]) * 10)); }
+  return { k: keys, p: vals };
+}
+
+async function wegweiserBuild(chunks) {
+  const hours = new Map(); // "dayNum*24+hour" -> [Summe, Anzahl]
   let got = 0;
-  for (let i = 2; i >= 0; i--) {
-    const start = iso(t1 - (i + 1) * 300 * 86400000);
-    const end = i === 0 ? berlinDate(2) : iso(t1 - i * 300 * 86400000);
-    const up = await ecUpstream(`https://api.energy-charts.info/price?bzn=DE-LU&start=${start}&end=${end}`);
-    if (up.error) continue;
-    let d;
-    try { d = JSON.parse(up.text); } catch (e) { continue; }
-    const us = d.unix_seconds || [], pr = d.price || [];
-    for (let k = 0; k < us.length && k < pr.length; k++) {
-      if (pr[k] === null || pr[k] === undefined) continue;
-      const loc = us[k] + wgBerlinOffset(us[k]) * 3600;
-      const dayNum = Math.floor(loc / 86400);
-      const key = dayNum * 24 + Math.floor((loc % 86400) / 3600);
-      const h = hours.get(key);
-      if (h) { h[0] += pr[k]; h[1]++; } else hours.set(key, [pr[k], 1]);
+  for (const ch of chunks) {
+    for (let i = 0; i < ch.k.length; i++) {
+      const h = hours.get(ch.k[i]);
+      if (h) { h[0] += ch.p[i] / 10; h[1]++; } else hours.set(ch.k[i], [ch.p[i] / 10, 1]);
       got++;
     }
   }
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
   if (got < 200 * 24) return { error: "zu wenig Daten (" + got + ")" };
   // Tage zusammenstellen
   const days = new Map(); // dayNum -> Float64Array(24) NaN
@@ -758,11 +776,28 @@ async function wegweiserRefresh(env, force) {
   const cur = await kvRead(env, WG_KEY);
   if (!force && cur && Date.now() - cur.t < 20 * 3600 * 1000) return cur.text;
   const lock = await kvRead(env, WG_LOCK);
-  if (lock && Date.now() - lock.t < 10 * 60 * 1000) return cur ? cur.text : null;
-  try { await env.CACHE.put(WG_LOCK, "1", { expirationTtl: 600, metadata: { t: Date.now() } }); } catch (e) {}
-  const r = await wegweiserBuild(env);
+  if (lock && Date.now() - lock.t < 4 * 60 * 1000) return cur ? cur.text : null;
+  try { await env.CACHE.put(WG_LOCK, "1", { expirationTtl: 300, metadata: { t: Date.now() } }); } catch (e) {}
+  const t0 = Date.now();
+  const chunks = [];
+  for (const c of wgChunks()) {
+    const key = "wegweiser:chunk:" + c.id;
+    let kv = await kvRead(env, key);
+    if (!kv || Date.now() - kv.t > c.fresh) {
+      if (Date.now() - t0 > 40000) return cur ? cur.text : null; // beim nächsten Lauf weiter
+      const r = await wgFetchChunk(c);
+      if (r) {
+        const text = JSON.stringify(r);
+        try { await env.CACHE.put(key, text, { expirationTtl: c.ttl, metadata: { t: Date.now() } }); } catch (e) {}
+        kv = { text, t: Date.now() };
+      } else if (!kv) return cur ? cur.text : null;
+    }
+    try { chunks.push(JSON.parse(kv.text)); } catch (e) { return cur ? cur.text : null; }
+  }
+  const r = await wegweiserBuild(chunks);
   if (r.error) return cur ? cur.text : null;
   try { await env.CACHE.put(WG_KEY, r.text, { expirationTtl: 4 * 86400, metadata: { t: Date.now() } }); } catch (e) {}
+  try { await env.CACHE.delete(WG_LOCK); } catch (e) {}
   return r.text;
 }
 
@@ -773,9 +808,8 @@ async function wegweiser(env, ctx) {
     if (Date.now() - cur.t > 20 * 3600 * 1000) ctx.waitUntil(wegweiserRefresh(env, false));
     return new Response(cur.text, { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=1800" } });
   }
-  const text = await wegweiserRefresh(env, false);
-  if (!text) return json({ error: "noch_nicht_bereit" }, 503);
-  return new Response(text, { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=300" } });
+  ctx.waitUntil(wegweiserRefresh(env, false)); // Aufbau im Hintergrund, die App fragt später erneut
+  return json({ error: "wird_vorbereitet" }, 503);
 }
 
 export default {

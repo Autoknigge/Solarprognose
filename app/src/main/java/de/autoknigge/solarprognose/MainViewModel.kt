@@ -162,15 +162,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun retryWegweiser() = loadWegweiser(true)
 
+    private var wgRetries = 0
+
     private fun loadWegweiser(force: Boolean) {
         wegweiserFailed = false
         viewModelScope.launch {
+            var ok = false
             try {
                 val d = Wegweiser.load(ctx, force)
-                if (d != null) wegweiser = d else if (wegweiser == null) wegweiserFailed = true
+                if (d != null) { wegweiser = d; ok = true }
             } catch (e: Exception) {
-                if (wegweiser == null) wegweiserFailed = true
             }
+            if (!ok && wegweiser == null) {
+                wegweiserFailed = true
+                // Der Server baut die Statistik beim ersten Mal im Hintergrund auf: automatisch nachfragen
+                if (wgRetries < 30) {
+                    wgRetries++
+                    kotlinx.coroutines.delay(30_000)
+                    if (wegweiser == null) loadWegweiser(true)
+                }
+            } else wgRetries = 0
         }
     }
 

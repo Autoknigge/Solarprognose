@@ -69,7 +69,7 @@ fun NetzWegweiserCard(wg: WgData?, prices: List<PriceHour>?, failed: Boolean = f
         bg = WG_BG, borderColor = Color(0xFFE8B923), inkColor = WG_INK, mutedColor = WG_MUTED, darken = 0.25f
     ) {
         if (wg == null) {
-            if (failed) Text("Statistik gerade nicht erreichbar. Zum Wiederholen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
+            if (failed) Text("Der Server baut die Statistik gerade auf (beim ersten Mal einige Minuten). Die App fragt automatisch nach. Zum sofortigen Neuladen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
                 modifier = Modifier.clickable { onRetry() })
             else Text("Lade die Statistik … (beim ersten Mal kann es bis zu einer Minute dauern)", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard
