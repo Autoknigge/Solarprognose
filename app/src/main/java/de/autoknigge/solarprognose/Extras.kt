@@ -1045,9 +1045,18 @@ object Extras {
             val vorhanden = if (windParts[0].isEmpty()) windParts[1] else windParts[0]
             val e = vorhanden.floorEntry(lastT)
             if (e == null || lastT - e.key > 3600L) { mixDiag += " · Windprognose fehlt, keine Fortschreibung"; return s }
-            mixDiag += " · " + (if (windParts[0].isEmpty()) "Wind Land" else "Wind See") + " vom letzten Messwert fortgeschrieben"
+            mixDiag += " · " + (if (windParts[0].isEmpty()) "Wind Land" else "Wind See") + " aus dem letzten Messwert und der Änderung des anderen Teils hochgerechnet"
             (lastWind!! - e.value).coerceAtLeast(0.0)
         } else null
+        // Änderung des vorhandenen Teils gegenüber dem letzten Messzeitpunkt (Faktor, begrenzt auf 0,5 bis 2), auf den fehlenden Teil übertragen
+        val gegenstueck = if (fehlend == 1) (if (windParts[0].isEmpty()) windParts[1] else windParts[0]) else null
+        val basisGegen = gegenstueck?.floorEntry(lastT)?.value
+        fun restBei(ts: Long): Double? {
+            if (windRest == null) return null
+            val g = gegenstueck?.let { at(it, ts) }
+            val faktor = if (g != null && basisGegen != null && basisGegen > 300.0) (g / basisGegen).coerceIn(0.5, 2.0) else 1.0
+            return windRest * faktor
+        }
         // Wind (beide Teile) ist Pflicht; die Last-Prognose ist optional, sonst bleibt die letzte Last und die Bilanz-Lücke geht in den Import
         fun at(m: java.util.TreeMap<Long, Double>, ts: Long): Double? {
             val e = m.floorEntry(ts) ?: return null
@@ -1060,8 +1069,8 @@ object Extras {
             if (k == "Wind") {
                 // Land und See je Zeitpunkt getrennt nachschlagen und addieren (verschiedene Zeitraster dürfen sich nicht überdecken)
                 for (i in n until n + add) {
-                    val a1 = if (windRest != null && windParts[0].isEmpty()) windRest else at(windParts[0], t2[i])
-                    val a2 = if (windRest != null && windParts[1].isEmpty()) windRest else at(windParts[1], t2[i])
+                    val a1 = if (windRest != null && windParts[0].isEmpty()) restBei(t2[i]) else at(windParts[0], t2[i])
+                    val a2 = if (windRest != null && windParts[1].isEmpty()) restBei(t2[i]) else at(windParts[1], t2[i])
                     if (a1 != null && a2 != null) na[i] = (a1 + a2).coerceAtLeast(0.0) else { mixDiag += " · Wind-Lücke bei " + java.time.Instant.ofEpochSecond(t2[i]).atZone(berlin).toLocalTime().toString().take(5); return s }
                 }
                 v2[k] = na
