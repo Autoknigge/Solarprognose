@@ -37,7 +37,7 @@ import java.util.Locale
 
 private val NL_LAST = Color(0xFF6E001D)
 private val NL_WIND = Color(0xFF458CCC)
-private val NL_ERZ = Color(0xFF1D3825)
+private val NL_ERZ = Color(0xFF39FF14)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
 @Composable
