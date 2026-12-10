@@ -35,6 +35,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 private val NL_LAST = Color(0xFF98111E)
+private val NL_WIND = Color(0xFF458CCC)
 private val NL_ERZ = Color(0xFF5BB450)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
@@ -54,7 +55,9 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
         val n = series.t.size
         val last = series.v["Last"]
         val erz = DoubleArray(n) { i -> Extras.MIX_GROUPS.sumOf { g -> series.v[g]?.get(i)?.takeIf { !it.isNaN() } ?: 0.0 } }
-        val ws = DoubleArray(n) { i -> (series.v["Wind"]?.get(i) ?: 0.0).coerceAtLeast(0.0) + (series.v["Solar"]?.get(i) ?: 0.0).coerceAtLeast(0.0) }
+        val wind = DoubleArray(n) { i -> (series.v["Wind"]?.get(i)?.takeIf { !it.isNaN() } ?: 0.0).coerceAtLeast(0.0) }
+        val sol = DoubleArray(n) { i -> (series.v["Solar"]?.get(i)?.takeIf { !it.isNaN() } ?: 0.0).coerceAtLeast(0.0) }
+        val ws = DoubleArray(n) { wind[it] + sol[it] }
         fun lastAt(i: Int): Double? = last?.get(i)?.takeIf { !it.isNaN() && it > 1000.0 }
         val maxGw = (0 until n).maxOf { maxOf(erz[it], lastAt(it) ?: 0.0, ws[it]) } / 1000.0
         val top = (Math.ceil(maxGw / 10.0) * 10.0).coerceAtLeast(10.0)
@@ -68,7 +71,8 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             Text("━ Last", fontSize = 11.5.sp, color = NL_LAST)
             Text("━ Erzeugung", fontSize = 11.5.sp, color = NL_ERZ)
-            Text("▇ Wind + Sonne", fontSize = 11.5.sp, color = Color(0xFFFFAD00))
+            Text("▇ Wind", fontSize = 11.5.sp, color = NL_WIND)
+            Text("▇ Sonne", fontSize = 11.5.sp, color = Color(0xFFFFAD00))
         }
         Text(
             fmt(series.t[s]) + (if (series.estFrom in 0..s) " (vorläufig)" else "") + " · Last " + (lastAt(s)?.let { Calc.fmt1(it / 1000.0) + " GW" } ?: "–") +
@@ -117,13 +121,20 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
                             prevDay = z.dayOfYear
                         }
                     }
-                    // Wind + Sonne als Fläche
-                    val area = Path().apply {
+                    // Wind (unten, blau) und Sonne (darüber) als gestapelte Flächen
+                    val windArea = Path().apply {
                         moveTo(x(0), y(0.0))
-                        for (i in 0 until n) lineTo(x(i), y(ws[i] / 1000.0))
+                        for (i in 0 until n) lineTo(x(i), y(wind[i] / 1000.0))
                         lineTo(x(n - 1), y(0.0)); close()
                     }
-                    drawPath(area, androidx.compose.ui.graphics.Brush.linearGradient(
+                    drawPath(windArea, NL_WIND)
+                    val solArea = Path().apply {
+                        moveTo(x(0), y(wind[0] / 1000.0))
+                        for (i in 0 until n) lineTo(x(i), y(ws[i] / 1000.0))
+                        for (i in n - 1 downTo 0) lineTo(x(i), y(wind[i] / 1000.0))
+                        close()
+                    }
+                    drawPath(solArea, androidx.compose.ui.graphics.Brush.linearGradient(
                         0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913),
                         start = Offset(0f, 0f), end = Offset(size.width, size.height)))
                     // feine Linien alle 3 Stunden (ohne Mitternacht, dort steht die Tageslinie)
