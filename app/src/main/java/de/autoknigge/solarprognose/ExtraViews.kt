@@ -689,6 +689,26 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 }
             }
         }
+        @Composable fun extraBar(label: String, gw: Double, farbe: Color) {
+            val pctL = gw * 1000.0 / prod * 100.0
+            val wL = ((pctL / top) * 0.78).toFloat().coerceIn(0.02f, 0.78f)
+            val text = Calc.fmt1(pctL) + " % · " + Calc.fmt1(gw) + " GW"
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
+                Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (wL >= 0.4f) {
+                        // langer Balken: Wert steht im Balken
+                        Box(Modifier.weight(wL).height(22.dp).background(farbe), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text(text, fontSize = 13.sp, color = Color.White, maxLines = 1)
+                        }
+                    } else {
+                        Box(Modifier.weight(wL).height(22.dp).background(farbe))
+                        Text(text, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                    }
+                    Box(Modifier.weight((1f - wL).coerceAtLeast(0.01f)))
+                }
+            }
+        }
         // Vorläufige Zeit: nur Solar, Wind und Last kommen aus der Prognose, alles andere ist der letzte Messwert (mit * gekennzeichnet)
         val vorlaeufig = s != null && series.estFrom in 1..s
         MIX_GROUPS_UI.forEach {
@@ -704,24 +724,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val gw = if (defizit) gi else ge
             if (gw >= 0.05) {
                 val farbe = if (defizit) Color(0xFF7F1734) else Color(0xFF06402B)
-                val pctL = gw * 1000.0 / prod * 100.0
-                val wL = ((pctL / top) * 0.78).toFloat().coerceIn(0.02f, 0.78f)
-                val text = Calc.fmt1(pctL) + " % · " + Calc.fmt1(gw) + " GW"
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Noch nicht zugeordnet", fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
-                    Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        if (wL >= 0.4f) {
-                            // langer Balken: Wert steht im Balken
-                            Box(Modifier.weight(wL).height(22.dp).background(farbe), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                Text(text, fontSize = 13.sp, color = Color.White, maxLines = 1)
-                            }
-                        } else {
-                            Box(Modifier.weight(wL).height(22.dp).background(farbe))
-                            Text(text, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
-                        }
-                        Box(Modifier.weight((1f - wL).coerceAtLeast(0.01f)))
-                    }
-                }
+                extraBar("Noch nicht zugeordnet", gw, farbe)
                 Text(
                     if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
                     else "Grün: Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
@@ -745,10 +748,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 fontSize = 11.sp, color = if (series.tradeSrc.startsWith("Handel")) Color(0xFFF59E1B) else LocalMuted.current
             )
             val net = (avg("Import") - avg("Export")) / 1000.0
-            Text(
-                (if (net >= 0) "Netto-Import (Import-Export) " else "Netto-Export (Export-Import) ") + Calc.fmt2(Math.abs(net)) + " GW",
-                fontSize = 12.sp, color = LocalMuted.current
-            )
+            if (Math.abs(net) >= 0.005) extraBar(if (net >= 0) "Netto-Import" else "Netto-Export", Math.abs(net), if (net >= 0) Color(0xFF7F1734) else Color(0xFF06402B))
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }
