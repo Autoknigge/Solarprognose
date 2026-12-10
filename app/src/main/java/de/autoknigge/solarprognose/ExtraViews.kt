@@ -689,11 +689,11 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 }
             }
         }
-        @Composable fun extraBar(label: String, gw: Double, farbe: Color) {
+        @Composable fun extraBar(label: String, gw: Double, farbe: Color, onClick: (() -> Unit)? = null) {
             val pctL = gw * 1000.0 / prod * 100.0
             val wL = ((pctL / top) * 0.78).toFloat().coerceIn(0.02f, 0.78f)
             val text = Calc.fmt1(pctL) + " % · " + Calc.fmt1(gw) + " GW"
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row((if (onClick != null) Modifier.fillMaxWidth().clickable { onClick() } else Modifier.fillMaxWidth()).padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(label, fontSize = if (label.length > 12) 12.sp else 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f), maxLines = 1, softWrap = false)
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     if (wL >= 0.4f) {
@@ -717,6 +717,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             else if (it == "Batterie") storage("Akkuspeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
             else bar(it, it + alt)
         }
+        var showLuecke by remember { mutableStateOf(false) }
         if (series.hasTrade) {
             val gi = avg("ImportBilanz") / 1000.0
             val ge = avg("ExportBilanz") / 1000.0
@@ -724,11 +725,18 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val gw = if (defizit) gi else ge
             if (gw >= 0.05) {
                 val farbe = if (defizit) Color(0xFF7F1734) else Color(0xFF06402B)
-                extraBar("Unklassifiziert", gw, farbe)
-                Text(
-                    if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
-                    else "Grün: Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
-                    fontSize = 11.sp, color = LocalMuted.current
+                extraBar("Unklassifiziert", gw, farbe) { showLuecke = true }
+                if (showLuecke) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showLuecke = false },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { showLuecke = false }) { Text("OK") } },
+                    title = { Text("Unklassifiziert: " + Calc.fmt1(gw) + " GW") },
+                    text = {
+                        Text(
+                            if (defizit) "Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
+                            else "Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
+                            fontSize = 14.sp
+                        )
+                    }
                 )
             }
         }
