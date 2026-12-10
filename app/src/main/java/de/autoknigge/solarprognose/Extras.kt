@@ -318,8 +318,16 @@ object Extras {
                 bestEve = evening
                 bestStart = hrs[lo]
                 bestSwGw = (lo..hi).mapNotNull { swAt(hrs[it]) }.let { if (it.isEmpty()) null else it.average() / 1000.0 }
-                // Nachts liefert die Sonne nichts: dann nur "Wind" nennen
-                bestNurWind = sw != null && (lo..hi).sumOf { sw.second[hrs[it]] ?: 0.0 } < 0.05 * (lo..hi).sumOf { (sw.first[hrs[it]] ?: 0.0) + (sw.second[hrs[it]] ?: 0.0) }
+                // Zwischen Sonnenuntergang und Sonnenaufgang gibt es keinen Solarertrag: dann nur "Wind" nennen
+                bestNurWind = (lo..hi).none { i ->
+                    val z = java.time.ZoneId.of("Europe/Berlin")
+                    val t = java.time.Instant.ofEpochSecond(hrs[i]).atZone(z)
+                    Calc.sunTimes(51.0, 10.0, "Europe/Berlin", t.toLocalDate())?.let { (up, down) ->
+                        fun m(x: String) = x.substringBefore(':').toInt() * 60 + x.substringAfter(':').toInt()
+                        val von = t.hour * 60; val bis = von + 60
+                        bis > m(up) && von < m(down)
+                    } ?: true
+                }
                 best = win
             }
         }
