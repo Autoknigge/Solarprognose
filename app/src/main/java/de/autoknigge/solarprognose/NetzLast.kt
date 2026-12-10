@@ -160,7 +160,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
                 }
             }
         }
-        Text("Seitlich wischen · Tippen zeigt die Werte · Linien alle 3 Stunden", fontSize = 11.sp, color = LocalMuted.current)
+        Text("Seitlich wischen · Tippen zeigt die Werte", fontSize = 11.sp, color = LocalMuted.current)
     }
 }
 
