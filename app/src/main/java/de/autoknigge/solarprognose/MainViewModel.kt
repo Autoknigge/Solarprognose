@@ -150,6 +150,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (mixRange != 0) loadMixRange(mixRange)
     }
 
+    /** Lädt die Reihe für den Bereich, falls noch nicht vorhanden. */
+    fun ensureMix(r: Int) {
+        if (mixSeries[r] == null) loadMixRange(r)
+    }
+
     fun selectMix(r: Int) {
         mixRange = r
         loadMixRange(r)
