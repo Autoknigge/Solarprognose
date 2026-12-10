@@ -155,6 +155,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (mixSeries[r] == null) loadMixRange(r)
     }
 
+    fun retryMix(r: Int) = loadMixRange(r)
+
     fun selectMix(r: Int) {
         mixRange = r
         loadMixRange(r)

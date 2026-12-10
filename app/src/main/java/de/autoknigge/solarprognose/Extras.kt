@@ -1169,12 +1169,13 @@ object Extras {
 
     /** range: 0 = Tag (heute, sonst gestern), 1 = Woche (7 Tage), 2 = Jahr (365 Tage). */
     suspend fun loadMixSeries(range: Int): MixSeries? = withContext(Dispatchers.IO) {
-        val ttl = when (range) { 0 -> 10L * 60 * 1000; 1 -> 60L * 60 * 1000; else -> 6L * 3600 * 1000 }
+        val ttl = when (range) { 0 -> 10L * 60 * 1000; 1, 11 -> 60L * 60 * 1000; else -> 6L * 3600 * 1000 }
         synchronized(mixCache) { mixCache[range] }?.let { if (System.currentTimeMillis() - it.first < ttl) return@withContext it.second }
         val today = LocalDate.now(berlin)
-        fun fetch(from: LocalDate, to: LocalDate, max: Int): MixSeries? {
+        fun fetch(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
             val base = "https://api.energy-charts.info"
             val pj = ecGet("$base/public_power?country=de&start=$from&end=$to")
+            if (!withTrade) return parseMixSeries(pj, max, null, "")
             // Physikalische Flüsse (cbpf) entsprechen der Bilanz; der Handelssaldo (cbet) weicht je Grenze deutlich ab und dient nur als Rückfall
             var src = "physikalisch"
             // Die Flussdaten kommen deutlich später als die Erzeugung (kurz nach Mitternacht fehlt für heute noch alles): Vortag mit abfragen
@@ -1196,6 +1197,8 @@ object Extras {
             // Kurz nach Mitternacht hat Energy-Charts für heute noch keine (oder keine brauchbaren) Daten: dann gestern zeigen
             0 -> (try { fetch(today, today, 96) } catch (e: Exception) { null }) ?: fetch(today.minusDays(1), today.minusDays(1), 96)
             1 -> fetch(today.minusDays(6), today, 168)
+            // Nur für die Netzlast-Karte: ohne Handelsdaten, eine einzige Abfrage
+            11 -> fetch(today.minusDays(6), today, 168, withTrade = false)
             else -> fetch(today.minusDays(364), today, 183)
         }
         if (s != null) synchronized(mixCache) { mixCache[range] = System.currentTimeMillis() to s }

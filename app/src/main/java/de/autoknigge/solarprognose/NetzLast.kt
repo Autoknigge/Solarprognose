@@ -2,6 +2,7 @@ package de.autoknigge.solarprognose
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -38,14 +39,16 @@ private val NL_ERZ = Color(0xFF5BB450)
 
 /** Netzlast und Erzeugung der letzten 7 Tage als flache, seitlich wischbare Grafik (rechts = jetzt). */
 @Composable
-fun NetzLastCard(series: MixSeries?) {
+fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Unit = {}) {
     val zone = remember { ZoneId.of("Europe/Berlin") }
     SectionCard(
         title = "Netzlast und Erzeugung",
         bg = Color.Black, borderColor = Color(0xFF3A3A3A), inkColor = Color(0xFFEDEDED), mutedColor = Color(0xFF9A9A9A), darken = 0f
     ) {
         if (series == null || series.t.size < 6) {
-            Text("Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
+            if (failed) Text("Daten gerade nicht erreichbar. Zum Wiederholen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
+                modifier = Modifier.clickable { onRetry() })
+            else Text("Lade die letzten 7 Tage … (beim ersten Mal bis zu einer halben Minute)", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard
         }
         val n = series.t.size
