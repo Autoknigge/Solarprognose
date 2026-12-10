@@ -683,7 +683,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         }
                     }
                     Text(
-                        "in " + Calc.fmt2(l) + " / out " + Calc.fmt2(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
+                        "in " + Calc.fmt1(l) + " / out " + Calc.fmt1(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
                         fontSize = 11.sp, color = LocalInk.current, modifier = Modifier.weight(0.74f).padding(start = 6.dp), maxLines = 1, softWrap = false
                     )
                 }
