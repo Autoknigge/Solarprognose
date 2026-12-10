@@ -687,10 +687,20 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 fontSize = 11.5.sp, color = LocalMuted.current
             )
         }
+        // Vorläufige Zeit: nur Solar, Wind und Last kommen aus der Prognose, alles andere ist der letzte Messwert (mit * gekennzeichnet)
+        val vorlaeufig = s != null && series.estFrom in 1..s
         MIX_GROUPS_UI.forEach {
-            if (it == "Pumpspeicher") storage(it, it, "PumpLaden", colors[it] ?: Color.Gray)
-            else if (it == "Batterie") storage("Batteriespeicher", it, "BattLaden", colors[it] ?: Color.Gray)
-            else bar(it, it)
+            val alt = if (vorlaeufig && it != "Wind" && it != "Solar") "*" else ""
+            if (it == "Pumpspeicher") storage(it + alt, it, "PumpLaden", colors[it] ?: Color.Gray)
+            else if (it == "Batterie") storage("Batteriespeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
+            else bar(it, it + alt)
+        }
+        if (vorlaeufig) {
+            val z = Instant.ofEpochSecond(series.t[series.estFrom - 1]).atZone(zone)
+            Text(
+                "* Stand " + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + ": noch nicht neu gemeldet, vom letzten Messwert übernommen. Nur Solar, Wind und Last stammen aus der Prognose.",
+                fontSize = 11.sp, color = Color(0xFFE3B341), modifier = Modifier.padding(top = 4.dp)
+            )
         }
         if (series.hasTrade) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3A3A)))
@@ -710,11 +720,11 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 val ge = avg("ExportBilanz") / 1000.0
                 val y = Color(0xFFE3B341)
                 if (gi >= 0.05) {
-                    bar("ImportBilanz", "Bilanzdifferenz", true, y)
-                    Text("Bilanzdifferenz bei vorläufigen Daten: Last und Export sind rechnerisch " + Calc.fmt1(gi) + " GW höher als Erzeugung und Import. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen. Mögliche Ursache: Die angesetzte Last ist höher als erwartet.", fontSize = 11.sp, color = y)
+                    bar("ImportBilanz", "Noch nicht zugeordnet", true, y)
+                    Text("Noch nicht zugeordnet: " + Calc.fmt1(gi) + " GW. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland. Das lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung.", fontSize = 11.sp, color = y)
                 } else if (ge >= 0.05) {
-                    bar("ExportBilanz", "Bilanzdifferenz", true, y)
-                    Text("Bilanzdifferenz bei vorläufigen Daten: Erzeugung und Import sind rechnerisch " + Calc.fmt1(ge) + " GW höher als Last und Export. Das ist keine Messung, sondern der ungeklärte Rest aus Prognosen und vorläufigen Meldungen. Mögliche Ursache: Die angesetzte Last ist niedriger als erwartet.", fontSize = 11.sp, color = y)
+                    bar("ExportBilanz", "Noch nicht zugeordnet", true, y)
+                    Text("Noch nicht zugeordnet: " + Calc.fmt1(ge) + " GW zu viel Erzeugung. Kohle und Gas stehen noch auf dem alten Messwert und werden vermutlich schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.", fontSize = 11.sp, color = y)
                 }
             }
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
