@@ -100,7 +100,7 @@ object Extras {
      * 3. Gibt es nirgends ein ordentliches Angebot (Dunkelflaute): Hinweis, nur so viel wie nötig zu laden.
      */
     /** Ergebnis: Wallbox mit eigener Anlage (Zeit, Begründung), Netzstrom (Zeit, Begründung) und ggf. Hinweis bei Dunkelflaute. */
-    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null, val ren: Double? = null, val altRen: Double? = null)
+    class ChargePlan(val solar: Pair<String, String>?, val grid: Pair<String, String>?, val tip: String?, val gridGood: Boolean = false, val night: Boolean = false, val freeDay: String = "Wochenende", val evening: Boolean = false, val alt: Pair<String, String>? = null, val ren: Double? = null, val altRen: Double? = null, val windGw: Double? = null)
 
     /** Bundesweite gesetzliche Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Himmelfahrt, Pfingstmontag, 3. Oktober, 25./26. Dezember). */
     fun isHoliday(d: LocalDate): Boolean {
@@ -116,7 +116,7 @@ object Extras {
             (d.monthValue == 12 && (d.dayOfMonth == 25 || d.dayOfMonth == 26))
     }
 
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null): ChargePlan? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null, windNowGw: Double? = null): ChargePlan? {
         // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
         val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24, cap) ?: return null
         val far = chargePlanCore(days, prices, ren, nowSec, sw, 72, cap)
@@ -127,11 +127,24 @@ object Extras {
         if (exportGw != null && exportGw >= 5.0) {
             // Abend/Nacht senkt die Last zusätzlich: Industrie und Haushalte fahren herunter
             val nachtZusatz = if (z.hour in 19..23) " und die hereinbrechende Nacht senkt die Last zusätzlich" else if (z.hour < 6) " und die nächtliche Last ist gering" else ""
-            val nowGrid = "jetzt" to ((if (exportGw >= 10.0) "Starker Stromüberschuss" else "Stromüberschuss") + ": Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet")
-            return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood }, null, r0.ren)
+            val kopf = if (exportGw >= 10.0) "Starker Stromüberschuss" else "Stromüberschuss"
+            val windStark = windNowGw != null && windNowGw >= 15.0
+            val nowGrid = "jetzt" to (
+                if (windStark) kopf + " durch Wind: Er liefert aktuell ca. " + Calc.fmt0(windNowGw!!) + " GW, Deutschland exportiert ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
+                else kopf + ": Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
+                )
+            return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood }, null, r0.ren, if (windStark) windNowGw else null)
         }
         if (z.hour >= 13) return ChargePlan(r0.solar, r0.grid, r0.tip, r0.gridGood, r0.night, r0.freeDay, r0.evening, altGrid, null, far?.ren)
-        return ChargePlan(r0.solar, "heute 23–06 Uhr" to "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet", r0.tip, false, true, r0.freeDay, false, altGrid, null, far?.ren)
+        // Nachtfenster: Wind laut Prognose im Mittel (nach Mitternacht läuft das Fenster schon)
+        val nightStart = if (z.hour < 6) z.truncatedTo(java.time.temporal.ChronoUnit.HOURS) else z.toLocalDate().atTime(23, 0).atZone(berlin)
+        val nightHours = (0 until 7).map { nightStart.plusHours(it.toLong()) }.filter { it.hour >= 23 || it.hour < 6 }
+        val windNight = sw?.second?.let { m -> nightHours.mapNotNull { m[it.toEpochSecond()] }.takeIf { it.size >= 3 }?.average()?.div(1000.0) }
+        val windNachts = windNight != null && windNight >= 20.0
+        val fenster = if (z.hour < 6) "jetzt–06 Uhr" else "heute 23–06 Uhr"
+        val text = if (windNachts) "Ab 23 Uhr ist die Netzlast am geringsten und der Wind liefert laut Prognose im Mittel " + Calc.fmt0(windNight!!) + " GW, das Netz wird durch deinen Ladevorgang entlastet"
+            else "Ab 23 Uhr ist die Netzlast am geringsten, das Netz wird durch deinen Ladevorgang kaum belastet"
+        return ChargePlan(r0.solar, fenster to text, r0.tip, false, true, r0.freeDay, false, altGrid, null, far?.ren, if (windNachts) windNight else null)
     }
 
     private fun chargePlanCore(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, horizonH: Int = 72, cap: Capacity? = null): ChargePlan? {

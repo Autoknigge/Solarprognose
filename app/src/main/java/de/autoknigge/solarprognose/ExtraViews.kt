@@ -1402,8 +1402,8 @@ fun ChargeCard(plan: Extras.ChargePlan) {
             val sentence = if (sol != null) null else run {
                 val r = plan.grid?.second ?: ""
                 val base = "Deine Solaranlage liefert in den nächsten 3 Tagen kaum Überschuss"
-                if (plan.night) "$base, lade deshalb bei Bedarf " + (plan.grid?.first?.substringBefore(" ")?.let { w -> if (w == "morgen" || w == "übermorgen") { val sh = plan.grid?.first?.substringAfter(" ")?.take(2)?.toIntOrNull() ?: 23; if (sh < 6) (if (w == "morgen") "in der kommenden Nacht" else "in der Nacht auf übermorgen") else "$w Nacht" } else if (w in listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")) "in der Nacht auf $w" else "heute Nacht" } ?: "nachts") + " mit Netzstrom, denn ab 23 Uhr ist die Netzlast am geringsten."
-                else if (r.contains("exportiert")) "$base, lade deshalb jetzt mit Netzstrom, denn Deutschland exportiert gerade viel Strom."
+                if (plan.night) "$base, lade deshalb bei Bedarf " + (plan.grid?.first?.substringBefore(" ")?.let { w -> if (w == "morgen" || w == "übermorgen") { val sh = plan.grid?.first?.substringAfter(" ")?.take(2)?.toIntOrNull() ?: 23; if (sh < 6) (if (w == "morgen") "in der kommenden Nacht" else "in der Nacht auf übermorgen") else "$w Nacht" } else if (w in listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")) "in der Nacht auf $w" else "heute Nacht" } ?: "nachts") + " mit Netzstrom, denn " + (plan.windGw?.let { "der Wind liefert laut Prognose im Mittel " + Calc.fmt0(it) + " GW und " } ?: "") + "ab 23 Uhr ist die Netzlast am geringsten."
+                else if (r.contains("exportiert")) "$base, lade deshalb jetzt mit Netzstrom, denn " + (plan.windGw?.let { "der Wind liefert gerade ca. " + Calc.fmt0(it) + " GW und " } ?: "") + "Deutschland exportiert gerade viel Strom."
                 else if (!plan.gridGood) "$base."
                 else if (r.contains("Wind- und Solarstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Wind- und Solarstrom."
                 else if (r.contains("Windstrom")) "$base, lade deshalb mit Netzstrom, denn es gibt viel Windstrom."
