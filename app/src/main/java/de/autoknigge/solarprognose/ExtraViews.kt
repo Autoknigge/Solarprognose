@@ -695,6 +695,38 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             else if (it == "Batterie") storage("Batteriespeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
             else bar(it, it + alt)
         }
+        if (series.hasTrade) {
+            val gi = avg("ImportBilanz") / 1000.0
+            val ge = avg("ExportBilanz") / 1000.0
+            val defizit = gi >= 0.05
+            val gw = if (defizit) gi else ge
+            if (gw >= 0.05) {
+                val farbe = if (defizit) Color(0xFFD64545) else Color(0xFF3FA34D)
+                val pctL = gw * 1000.0 / prod * 100.0
+                val wL = ((pctL / top) * 0.78).toFloat().coerceIn(0.02f, 0.78f)
+                val text = Calc.fmt1(pctL) + " % · " + Calc.fmt1(gw) + " GW"
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Noch nicht zugeordnet", fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
+                    Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (wL >= 0.4f) {
+                            // langer Balken: Wert steht im Balken
+                            Box(Modifier.weight(wL).height(22.dp).background(farbe), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(text, fontSize = 13.sp, color = Color.White, maxLines = 1)
+                            }
+                        } else {
+                            Box(Modifier.weight(wL).height(22.dp).background(farbe))
+                            Text(text, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                        }
+                        Box(Modifier.weight((1f - wL).coerceAtLeast(0.01f)))
+                    }
+                }
+                Text(
+                    if (defizit) "Rot: Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
+                    else "Grün: Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
+                    fontSize = 11.sp, color = farbe
+                )
+            }
+        }
         if (vorlaeufig) {
             val z = Instant.ofEpochSecond(series.t[series.estFrom - 1]).atZone(zone)
             Text(
@@ -715,18 +747,6 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 (if (net >= 0) "Netto-Import (Import-Export) " else "Netto-Export (Export-Import) ") + Calc.fmt2(Math.abs(net)) + " GW",
                 fontSize = 12.sp, color = LocalMuted.current
             )
-            run {
-                val gi = avg("ImportBilanz") / 1000.0
-                val ge = avg("ExportBilanz") / 1000.0
-                val y = Color(0xFFE3B341)
-                if (gi >= 0.05) {
-                    bar("ImportBilanz", "Noch nicht zugeordnet", true, y)
-                    Text("Noch nicht zugeordnet: " + Calc.fmt1(gi) + " GW. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland. Das lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung.", fontSize = 11.sp, color = y)
-                } else if (ge >= 0.05) {
-                    bar("ExportBilanz", "Noch nicht zugeordnet", true, y)
-                    Text("Noch nicht zugeordnet: " + Calc.fmt1(ge) + " GW zu viel Erzeugung. Kohle und Gas stehen noch auf dem alten Messwert und werden vermutlich schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.", fontSize = 11.sp, color = y)
-                }
-            }
             // Solange keine vorläufigen Punkte entstehen, steht hier der Grund (Kurzdiagnose der Fortschreibung)
             if (range == 0 && series.estFrom < 0 && Extras.mixDiag.isNotBlank()) Text("Fortschreibung: " + Extras.mixDiag, fontSize = 11.sp, color = LocalMuted.current)
         }
