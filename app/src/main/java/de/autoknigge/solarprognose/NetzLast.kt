@@ -126,6 +126,11 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
                     drawPath(area, androidx.compose.ui.graphics.Brush.linearGradient(
                         0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913),
                         start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+                    // feine Linien alle 3 Stunden (ohne Mitternacht, dort steht die Tageslinie)
+                    for (i in 0 until n) {
+                        val z = Instant.ofEpochSecond(series.t[i]).atZone(zone)
+                        if (z.minute == 0 && z.hour % 3 == 0 && z.hour != 0) drawLine(Color(0x44FFFFFF), Offset(i * dx, 0f), Offset(i * dx, size.height - pad), 0.7.dp.toPx())
+                    }
                     fun line(c: Color, v: (Int) -> Double?) {
                         var path: Path? = null
                         for (i in 0 until n) {
@@ -143,6 +148,6 @@ fun NetzLastCard(series: MixSeries?, failed: Boolean = false, onRetry: () -> Uni
                 }
             }
         }
-        Text("Seitlich wischen · Tippen zeigt die Werte · GW · heller Bereich: vorläufig (Quelle liefert noch nicht)", fontSize = 11.sp, color = LocalMuted.current)
+        Text("Seitlich wischen · Tippen zeigt die Werte · Linien alle 3 Stunden", fontSize = 11.sp, color = LocalMuted.current)
     }
 }
