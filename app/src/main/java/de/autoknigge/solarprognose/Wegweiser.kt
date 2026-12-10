@@ -18,7 +18,7 @@ class WgDay(val date: LocalDate, val type: Int, val usedType: Int, val hours: Li
     val few: Boolean get() = samples < 4
 }
 
-class WgData(val cells: String, val lo: Double, val hi: Double, val m: Double, val recent: Map<LocalDate, IntArray>)
+class WgData(val cells: String, val lo: Double, val hi: Double, val m: Double, val recent: Map<LocalDate, IntArray>, val parts: Int = 1, val total: Int = 1)
 
 /**
  * Netz-Wegweiser: Statistik aus dem Worker (Tagestyp × Kalenderwoche × Stunde) und der Kalender für Tagestypen.
@@ -192,7 +192,7 @@ object Wegweiser {
                 if (s == "--") -1 else s.toInt(36)
             }
         }
-        return WgData(o.getString("d"), o.optDouble("lo", 0.75), o.optDouble("hi", 1.25), o.optDouble("m", 80.0), rec)
+        return WgData(o.getString("d"), o.optDouble("lo", 0.75), o.optDouble("hi", 1.25), o.optDouble("m", 80.0), rec, o.optInt("c", 1), o.optInt("n", 1))
     }
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("wegweiser", Context.MODE_PRIVATE)

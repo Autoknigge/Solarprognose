@@ -213,6 +213,10 @@ fun NetzWegweiserCard(wg: WgData?, prices: List<PriceHour>?, failed: Boolean = f
             } ?: "Tippen auf eine Stunde zeigt die Wahrscheinlichkeiten."
             Text(detail, fontSize = 12.sp, color = muted, lineHeight = 16.sp)
 
+            if (wg.parts < wg.total) Text(
+                "Die Statistik wird noch vervollständigt (${wg.parts} von ${wg.total} Zeiträumen). Tage ohne Vergleichsdaten bleiben grau, bis der Server sie nachgeladen hat.",
+                fontSize = 11.sp, color = muted, lineHeight = 15.sp
+            )
             Text(
                 "Streifen: Statistik, je blasser, desto unsicherer (vor allem wegen des Windes) · Seitlich wischen wechselt den Tag. " +
                     "Durchschnitt der letzten 2,5 Jahre mit Feiertagen in Niedersachsen, keine Vorhersage. Der Preisindex misst, wie knapp Strom gerade ist. Die Ladeempfehlung bleibt davon unberührt.",
