@@ -293,18 +293,10 @@ object Extras {
                 // Solarstrom nur nennen, wenn im Fenster mindestens 3 Stunden Tageslicht sind (Anlage vor Ort liefert), sonst ist es im Winter am späten Nachmittag kein Thema
                 val sunHours = (lo..hi).count { (localSun[hrs[it]] ?: 0.0) > 0.0 }
                 val src = if (srcRaw == "Wind- und Solarstrom" && sunHours < 3) "Windstrom" else srcRaw
-                // Windstärke am Standort (Bft) und Auslastung der Windräder (Prognose, Deutschland) nennen, wenn Wind im Spiel ist
+                // Windstärke am Standort (Bft) nennen, wenn Wind im Spiel ist (Anteile nur als Anteil an der Netzlast, nicht als Nennleistung)
                 val windInfo = run {
                     if (!src.contains("Wind")) return@run ""
                     val parts = ArrayList<String>()
-                    val cw = cap?.windGw
-                    if (windNow != null && cw != null && cw > 0.0 && hrs[lo] - nowSec < 3 * 3600) {
-                        // Fenster beginnt jetzt: gemessene Windleistung statt einer (womöglich veralteten) Prognose
-                        parts.add("Windräder produzieren " + Calc.fmt0(Math.min(100.0, windNow / cw * 100.0)) + " % ihrer Nennleistung")
-                    } else if (sw != null && cw != null && cw > 0.0) {
-                        val ws = (lo..hi).mapNotNull { sw.second[hrs[it]] }
-                        if (ws.isNotEmpty()) parts.add("Windräder produzieren " + Calc.fmt0(Math.min(100.0, ws.average() / (cw * 1000.0) * 100.0)) + " % ihrer Nennleistung")
-                    }
                     val bfts = (lo..hi).mapNotNull { localWind[hrs[it]]?.let { w -> bft(w) } }
                     if (bfts.isNotEmpty()) {
                         val a = bfts.min(); val b = bfts.max()
