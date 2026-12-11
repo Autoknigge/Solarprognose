@@ -218,9 +218,13 @@ async function pricesBase(bzn, start, end, env) {
         const en = /<end>([^<]+)<\/end>/.exec(per);
         const te = en ? Date.parse(en[1].length === 17 ? en[1].replace("Z", ":00Z") : en[1]) / 1000 : 0;
         const cnt = te > t0 ? Math.round((te - t0) / step) : Math.max(0, ...Object.keys(pts).map(Number));
+        let carried = 0;
         for (let i = 1; i <= cnt; i++) {
-          if (pts[i] !== undefined) prev = pts[i]; // ENTSO-E lässt gleiche Folgewerte aus
+          if (pts[i] !== undefined) { prev = pts[i]; carried = 0; } // ENTSO-E lässt gleiche Folgewerte aus
+          else carried++;
           if (prev === null) continue;
+          // Nur echte Werte: wird ein Wert länger als 6 Stunden nur durch Auffüllen fortgeschrieben, gilt das nicht als Börsenergebnis
+          if (carried * step > 6 * 3600) continue;
           const tt = t0 + (i - 1) * step;
           if (tt > last) add.set(tt, prev);
         }
