@@ -141,7 +141,7 @@ async function prices(url, ctx, env) {
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
   const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices5/${bzn}/${start}`, PRICES_TTL, async () => {
+  return cached(ctx, `https://cache.invalid/prices6/${bzn}/${start}`, PRICES_TTL, async () => {
     const r = await pricesBase(bzn, start, end, env);
     if (r.error) return r;
     try {
@@ -175,12 +175,15 @@ async function pricesBase(bzn, start, end, env) {
     d = up.error ? { unix_seconds: [], price: [], unit: "EUR/MWh" } : JSON.parse(up.text);
     if (!up.error && !Array.isArray(d.unix_seconds)) return up; // unerwartete Antwort: unverändert durchreichen
     // Energy-Charts liefert für noch unbekannte Stunden teils Zeitstempel mit leerem Preis: hinten abschneiden
+    const dayOf = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t * 1000));
     let n = Math.min((d.unix_seconds || []).length, (d.price || []).length);
+    // Die Day-Ahead-Auktion legt immer nur den Folgetag fest: Werte jenseits von morgen gelten nicht
+    const tmr = berlinDate(1);
+    while (n > 0 && dayOf(d.unix_seconds[n - 1]) > tmr) n--;
     while (n > 0 && (d.price[n - 1] === null || d.price[n - 1] === undefined)) n--;
     d.unix_seconds = (d.unix_seconds || []).slice(0, n);
     d.price = (d.price || []).slice(0, n);
     const last = n ? d.unix_seconds[n - 1] : 0;
-    const dayOf = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t * 1000));
     diag += n ? ` bis ${dayOf(last)}` : " leer";
     if (last && dayOf(last) >= berlinDate(1)) {
       d.diag = diag;
@@ -201,6 +204,7 @@ async function pricesBase(bzn, start, end, env) {
     }
     const xml = await r.text();
     const add = new Map();
+    const dayStat = {}; // Tag -> [ausdrücklich gelieferte Werte, Werte insgesamt]
     for (const t of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
       for (const per of t.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
         const st = /<start>([^<]+)<\/start>/.exec(per);
@@ -220,12 +224,19 @@ async function pricesBase(bzn, start, end, env) {
         const cnt = te > t0 ? Math.round((te - t0) / step) : Math.max(0, ...Object.keys(pts).map(Number));
         let carried = 0;
         for (let i = 1; i <= cnt; i++) {
-          if (pts[i] !== undefined) { prev = pts[i]; carried = 0; } // ENTSO-E lässt gleiche Folgewerte aus
+          const explicit = pts[i] !== undefined;
+          if (explicit) { prev = pts[i]; carried = 0; } // ENTSO-E lässt gleiche Folgewerte aus
           else carried++;
           if (prev === null) continue;
+          const tt = t0 + (i - 1) * step;
+          const dk = dayOf(tt);
+          const st2 = dayStat[dk] || (dayStat[dk] = [0, 0]);
+          st2[1]++;
+          if (explicit) st2[0]++;
           // Nur echte Werte: wird ein Wert länger als 6 Stunden nur durch Auffüllen fortgeschrieben, gilt das nicht als Börsenergebnis
           if (carried * step > 6 * 3600) continue;
-          const tt = t0 + (i - 1) * step;
+          // Die Day-Ahead-Auktion legt immer nur den Folgetag fest: nichts jenseits von morgen übernehmen
+          if (dk > berlinDate(1)) continue;
           if (tt > last) add.set(tt, prev);
         }
       }
@@ -237,7 +248,7 @@ async function pricesBase(bzn, start, end, env) {
     const keys = [...add.keys()].sort((x, y) => x - y);
     d.unix_seconds = d.unix_seconds.concat(keys);
     d.price = d.price.concat(keys.map((k) => add.get(k)));
-    d.diag = diag + `; ENTSO-E: +${keys.length} Werte bis ${dayOf(keys[keys.length - 1])}`;
+    d.diag = diag + `; ENTSO-E: +${keys.length} Werte bis ${dayOf(keys[keys.length - 1])}; geliefert (echt/gesamt): ` + Object.keys(dayStat).sort().map((k) => k.slice(5) + " " + dayStat[k][0] + "/" + dayStat[k][1]).join(", ");
     return { text: JSON.stringify(d) };
   } catch (e) {
     if (d) d.diag = diag + "; Fehler: " + String(e).slice(0, 60);
