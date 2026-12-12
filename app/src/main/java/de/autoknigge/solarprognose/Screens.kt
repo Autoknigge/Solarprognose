@@ -650,13 +650,13 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
 
                 run {
                     val plan = Extras.chargePlan(
-                        forecast.days.take(5).map { dd -> Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjDay(dd).kwh, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size))) },
+                        forecast.days.take(5).map { dd -> val adjK = adjDay(dd).kwh; val sc = if (dd.kwh > 0.0) adjK / dd.kwh else 1.0; Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjK, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size)).map { hh -> hh.copy(power = hh.power * sc) }) },
                         vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value, capFc.value,
                         Extras.netExportGw(vm.mixSeries[0]) ?: exportFc.value,
                         vm.mixSeries[0]?.v?.get("Wind")?.let { w -> w.lastOrNull { !it.isNaN() } }?.div(1000.0),
                         Extras.lastNowGw(vm.mixSeries[0]), Extras.nightLoadGw(vm.mixSeries[11])
                     )
-                    if (plan != null) ChargeCard(plan)
+                    if (plan != null) ChargeCard(plan, selName)
                 }
 
                 modelsMap?.let { mm ->

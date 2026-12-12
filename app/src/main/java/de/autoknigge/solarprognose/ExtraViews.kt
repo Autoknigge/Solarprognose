@@ -1365,7 +1365,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
 
 /** Eigene Kachel: optimales Ladefenster für E-Mobilität, getrennt nach Wallbox mit eigener Anlage (grün) und Netzstrom (blau). */
 @Composable
-fun ChargeCard(plan: Extras.ChargePlan) {
+fun ChargeCard(plan: Extras.ChargePlan, modelName: String? = null) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     val ink = androidx.compose.ui.graphics.Color.Black
     val green = androidx.compose.ui.graphics.Color.Black
@@ -1423,6 +1423,7 @@ fun ChargeCard(plan: Extras.ChargePlan) {
         row("⚡", if ((plan.altRen ?: 0.0) >= 80.0) "Optimal wäre später, bei ausgeprägtem Überangebot" else "Noch besser wäre später", blue, plan.alt)
         if (plan.evening) Text("Hinweis: Zwischen 17 und 20 Uhr ist die Netzlast am höchsten, lade wenn möglich früher oder später.", fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+        if (modelName != null) Text("Die Aussage zur eigenen Solaranlage beruht auf dem von dir gewählten Wettermodell (" + modelName + ").", fontSize = 12.sp, color = ink, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
         if (Extras.renErr.isNotEmpty() || Extras.swErr.isNotEmpty())
             Text("Diagnose: Anteil " + (if (Extras.renErr.isEmpty()) "ok" else Extras.renErr) + "; Wind/Sonne " + (if (Extras.swErr.isEmpty()) "ok" else Extras.swErr), fontSize = 11.sp, color = ink, modifier = Modifier.padding(top = 6.dp))
     }
