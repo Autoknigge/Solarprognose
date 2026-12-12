@@ -270,7 +270,7 @@ fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Doub
                         Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Gold, RoundedCornerShape(12.dp))
                             .clickable { onDamp() }.padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Text("Dämpfung\n" + (dampLabel ?: ""), fontSize = 11.sp, lineHeight = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Text("Anpassung\n" + (dampLabel ?: ""), fontSize = 11.sp, lineHeight = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
@@ -281,27 +281,26 @@ fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Doub
 /** Stärke der Bewölkungskorrektur: Schieber für die Dämpfung (0 % = volle Anpassung an die Messung, 100 % = keine Anpassung). */
 @Composable
 fun DampDialog(plant: Plant, onSet: (Double) -> Unit, onDismiss: () -> Unit) {
-    var damp by remember { mutableStateOf(((1.0 - plant.corrExp) * 100).toFloat().coerceIn(0f, 100f)) }
+    var damp by remember { mutableStateOf((plant.corrExp * 100).toFloat().coerceIn(0f, 100f)) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Schließen") } },
-        title = { Text("Dämpfung der Korrektur") },
+        title = { Text("Anpassung ans aktuelle Wetter") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Anpassung der Tagesprognose an die gemessene Bewölkung (Satellit). Bei dichter Decke unterschätzen die Messungen das Licht, deshalb die Dämpfung. " +
-                        "Je kleiner diese, desto stärker folgt die Prognose der Messung; je größer, desto näher bleibt sie am Wettermodell.",
+                    "Heute trüber oder heller als vorhergesagt? Die App kann ihre Prognose an die gemessene Bewölkung (Satellit) angleichen. 0 % = reines Wettermodell, 100 % = voll nach der Messung.",
                     fontSize = 13.sp, lineHeight = 17.sp
                 )
-                Text("Dämpfung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 100) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Anpassung: " + Calc.fmt0(damp.toDouble()) + " %" + (if (Math.round(damp) == 0) " (Standard)" else ""), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.material3.Slider(
                     value = damp, onValueChange = { damp = (Math.round(it / 10f) * 10).toFloat() },
-                    onValueChangeFinished = { onSet(1.0 - damp / 100.0) },
+                    onValueChangeFinished = { onSet(damp / 100.0) },
                     valueRange = 0f..100f, steps = 9
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("0 % · folgt der Messung", fontSize = 11.sp, color = Muted)
-                    Text("100 % · keine Korrektur", fontSize = 11.sp, color = Muted)
+                    Text("0 % · nur Wettermodell", fontSize = 11.sp, color = Muted)
+                    Text("100 % · folgt der Messung", fontSize = 11.sp, color = Muted)
                 }
             }
         }
