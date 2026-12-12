@@ -467,7 +467,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     if (cnt2 >= 1 && sm2 > 0.0 && (ss2 / sm2 < 0.85 || ss2 / sm2 > 1.15)) (ss2 / sm2).coerceIn(0.05, 1.6) else null
                 }
                 val corr = if (haveSat) Math.pow(recentFactor ?: 1.0, plant.corrExp) else corrDay
-                val satIcon = if (haveSat && dSmIcon > 0.0) (if (satFactor != null) Math.pow(dSs / dSmIcon, plant.corrExp) else 1.0) else null
+                val satIcon = if (haveSat && dSmIcon > 0.0) (if (satFactor != null) Math.pow(modelFk, 1.0 - plant.corrExp) * Math.pow(dSs / dSmIcon, plant.corrExp) else modelFk) else null
                 val restSel = restModel?.let { it * modelFk * corr }
                 val todayTotal = if (satIcon != null && restSel != null) (d0.kwh - (restModel ?: 0.0)) * satIcon + restSel else d0.kwh * modelFk * corr
                 val fk = if (d0.kwh > 0.0) todayTotal / d0.kwh else 1.0
