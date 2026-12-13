@@ -656,7 +656,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         vm.mixSeries[0]?.v?.get("Wind")?.let { w -> w.lastOrNull { !it.isNaN() } }?.div(1000.0),
                         Extras.lastNowGw(vm.mixSeries[0]), Extras.nightLoadGw(vm.mixSeries[11])
                     )
-                    if (plan != null) ChargeCard(plan, selName, Extras.gridLight(vm.prices, renFc.value, java.time.Instant.now().epochSecond))
+                    if (plan != null) ChargeCard(plan, selName)
                 }
 
                 modelsMap?.let { mm ->
