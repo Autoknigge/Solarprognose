@@ -714,7 +714,18 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val alt = if (vorlaeufig && it != "Wind" && it != "Solar") "*" else ""
             if (it == "Pumpspeicher") storage(it + alt, it, "PumpLaden", colors[it] ?: Color.Gray)
             else if (it == "Batterie") storage("Akkuspeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
-            else bar(it, it + alt)
+            else {
+                bar(it, it + alt)
+                if (it == "Kohle" && (series.v["Braunkohle"]?.any { x -> x > 0.0 } == true) && (series.v["Steinkohle"]?.any { x -> x > 0.0 } == true)) {
+                    bar("Braunkohle", "   davon Braunkohle", false, Color(0xFF8B6B4A))
+                    bar("Steinkohle", "   davon Steinkohle", false, Color(0xFF6E7B8B))
+                }
+                if (it == "Wind" && (series.v["WindOn"]?.any { x -> x > 0.0 } == true) && (series.v["WindOff"]?.any { x -> x > 0.0 } == true)) {
+                    bar("WindOn", "   davon an Land", false, Color(0xFF6C7BC4))
+                    bar("WindOff", "   davon auf See", false, Color(0xFF3A4580))
+                }
+                if (it == "Sonstige") Text("Müll, Öl, Geothermie", fontSize = 11.sp, color = LocalMuted.current, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            }
         }
         var showLuecke by remember { mutableStateOf(false) }
         if (series.hasTrade) {
@@ -1365,7 +1376,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
 
 /** Eigene Kachel: optimales Ladefenster für E-Mobilität, getrennt nach Wallbox mit eigener Anlage (grün) und Netzstrom (blau). */
 @Composable
-fun ChargeCard(plan: Extras.ChargePlan, modelName: String? = null) {
+fun ChargeCard(plan: Extras.ChargePlan, modelName: String? = null, light: Extras.GridLight? = null) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     val ink = androidx.compose.ui.graphics.Color.Black
     val green = androidx.compose.ui.graphics.Color.Black
@@ -1421,6 +1432,28 @@ fun ChargeCard(plan: Extras.ChargePlan, modelName: String? = null) {
         }
         row("⚡", "Netzstrom", blue, plan.grid)
         row("⚡", if ((plan.altRen ?: 0.0) >= 80.0) "Optimal wäre später, bei ausgeprägtem Überangebot" else "Noch besser wäre später", blue, plan.alt)
+        if (light != null && light.now != null) {
+            val lc = listOf(androidx.compose.ui.graphics.Color(0xFF2E9E3F), androidx.compose.ui.graphics.Color(0xFFF2C200), androidx.compose.ui.graphics.Color(0xFFD62828))
+            val ln = listOf("Grün", "Gelb", "Rot")
+            Column(Modifier.padding(top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(lc[light.now]).border(1.dp, ink, androidx.compose.foundation.shape.CircleShape))
+                    Text("  Netzampel: " + ln[light.now], fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold)
+                }
+                Text(light.reason, fontSize = 13.sp, color = ink, lineHeight = 16.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    light.levels.forEach { (_, lv) ->
+                        Box(Modifier.weight(1f).height(10.dp).background(if (lv == null) androidx.compose.ui.graphics.Color(0x44000000) else lc[lv]))
+                    }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    Text("jetzt", fontSize = 10.sp, color = ink)
+                    Spacer(Modifier.weight(1f))
+                    Text("+48 Stunden", fontSize = 10.sp, color = ink)
+                }
+                if (light.avoid != null) Text("Besser meiden: " + light.avoid, fontSize = 14.sp, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
         if (plan.evening) Text("Hinweis: Zwischen 17 und 20 Uhr ist die Netzlast am höchsten, lade wenn möglich früher oder später.", fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (plan.tip != null) Text(plan.tip, fontSize = 14.sp, color = ink, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
         if (modelName != null) Text("Die Aussage zur eigenen Solaranlage beruht auf dem von dir gewählten Wettermodell (" + modelName + ").", fontSize = 12.sp, color = ink, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))

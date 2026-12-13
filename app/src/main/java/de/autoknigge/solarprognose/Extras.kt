@@ -664,6 +664,65 @@ object Extras {
         v
     }
 
+    /** Netzampel: Stufe je Stunde (0 grün, 1 gelb, 2 rot, null unbekannt) für die nächsten 48 Stunden, dazu Begründung und ungünstigster Zeitraum (ohne Preisangabe). */
+    class GridLight(val levels: List<Pair<Long, Int?>>, val now: Int?, val reason: String, val avoid: String?)
+
+    fun gridLight(prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long): GridLight? {
+        val start = nowSec / 3600L * 3600L
+        val renMap = HashMap<Long, Double>()
+        ren?.forEach { renMap[it.first / 3600L * 3600L] = it.second }
+        val priceMap = HashMap<Long, Double>()
+        prices?.forEach { priceMap[it.start / 3600L * 3600L] = it.ct }
+        if (renMap.isEmpty() && priceMap.isEmpty()) return null
+        val hours = (0 until 48).map { start + it * 3600L }
+        val pAll = hours.mapNotNull { priceMap[it] }
+        val pMin = pAll.minOrNull(); val pMax = pAll.maxOrNull()
+        val pMean = if (pAll.size >= 12) pAll.average() else null
+        val pRange = if (pMin != null && pMax != null) pMax - pMin else 0.0
+        fun hourOf(h: Long) = java.time.Instant.ofEpochSecond(h).atZone(berlin).hour
+        fun level(h: Long): Int? {
+            val r = renMap[h]
+            val base = if (r != null) (if (r >= 60.0) 0 else if (r >= 35.0) 1 else 2)
+                else priceMap[h]?.let { p -> if (pMin == null || pRange < 1.0) null else if (p <= pMin + 0.33 * pRange) 0 else if (p >= pMin + 0.66 * pRange) 2 else 1 }
+            if (base == null) return null
+            // 17 bis 20 Uhr ist die Netzlast am höchsten: eine Stufe schlechter
+            return if (hourOf(h) in 17..19) minOf(2, base + 1) else base
+        }
+        val levels = hours.map { it to level(it) }
+        val now = levels.first().second
+        val rNow = renMap[start]
+        val eve = hourOf(start) in 17..19
+        val reason = when (now) {
+            0 -> if (rNow != null) "Viel Ökostrom im Netz (ca. " + Calc.fmt0(rNow) + " %), gute Zeit zum Laden" else "Günstige Stunde, das Netz ist gut versorgt"
+            1 -> if (rNow != null) "Mittlere Netzlage, Ökostrom-Anteil ca. " + Calc.fmt0(rNow) + " %" else "Mittlere Netzlage"
+            2 -> (if (rNow != null) "Wenig Wind und Sonne im Netz (ca. " + Calc.fmt0(rNow) + " %)" else "Netz stärker ausgelastet") + (if (eve) ", dazu Abendspitze" else "") + ", besser später laden"
+            else -> "Keine Prognose verfügbar"
+        }
+        // Ungünstigster Zeitraum (2 Stunden) in den nächsten 36 Stunden: wenig Ökostrom, bei bekannten Preisen zusätzlich hoher Börsenpreis
+        var worst = -1; var ws = -Double.MAX_VALUE
+        val cand = hours.take(35)
+        for (i in 0 until cand.size - 1) {
+            val a = cand[i]; val b = cand[i + 1]
+            val la = level(a); val lb = level(b)
+            if (la == null || lb == null || (la + lb) < 3) continue
+            fun sc(h: Long): Double {
+                val rr = renMap[h]; val pp = priceMap[h]
+                val bonus = if (pp != null && pMean != null && pRange > 0.0) 40.0 * (pp - pMean) / pRange else 0.0
+                return (if (rr != null) 100.0 - rr else 50.0) + bonus + (if (hourOf(h) in 17..19) 10.0 else 0.0)
+            }
+            val v = sc(a) + sc(b)
+            if (v > ws) { ws = v; worst = i }
+        }
+        val today = java.time.Instant.ofEpochSecond(start).atZone(berlin).toLocalDate()
+        val avoid = if (worst < 0) null else {
+            val z0 = java.time.Instant.ofEpochSecond(cand[worst]).atZone(berlin)
+            val dd = java.time.temporal.ChronoUnit.DAYS.between(today, z0.toLocalDate())
+            val day = if (dd == 0L) "heute" else if (dd == 1L) "morgen" else "übermorgen"
+            day + " " + String.format(java.util.Locale.GERMANY, "%02d–%02d", z0.hour, (z0.hour + 2) % 24) + " Uhr"
+        }
+        return GridLight(levels, now, reason, avoid)
+    }
+
     // ---------- Strommix (Energy-Charts, Fraunhofer ISE) ----------
 
     val MIX_GROUPS = listOf("Kohle", "Erdgas", "Wind", "Solar", "Biomasse", "Wasserkraft", "Pumpspeicher", "Batterie", "Sonstige")
@@ -696,7 +755,7 @@ object Extras {
         val types = o.getJSONArray("production_types")
         val n = t.length()
         if (n == 0) return null
-        val keys = MIX_GROUPS + listOf("Import", "Export", "Braunkohle", "Steinkohle", "PumpLaden", "BattLaden", "Last", "ImportBilanz", "ExportBilanz")
+        val keys = MIX_GROUPS + listOf("Import", "Export", "Braunkohle", "Steinkohle", "WindOn", "WindOff", "PumpLaden", "BattLaden", "Last", "ImportBilanz", "ExportBilanz")
         val raw = keys.associateWith { DoubleArray(n) }
         var last = -1
         var haveTrade = false
@@ -736,7 +795,8 @@ object Extras {
             val g = mixGroup(name) ?: continue
             val a = raw[g]!!
             // Kohle zusätzlich getrennt (Braun-/Steinkohle) für die CO2-Schätzung
-            val sub = if (g == "Kohle") raw[if (lower.contains("brown") || lower.contains("lignite")) "Braunkohle" else "Steinkohle"] else null
+            val sub = if (g == "Kohle") raw[if (lower.contains("brown") || lower.contains("lignite")) "Braunkohle" else "Steinkohle"]
+                else if (g == "Wind") raw[if (lower.contains("offshore")) "WindOff" else "WindOn"] else null
             for (i in 0 until minOf(n, d.length())) {
                 if (d.isNull(i)) continue
                 val v = d.getDouble(i)
