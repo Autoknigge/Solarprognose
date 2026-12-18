@@ -522,8 +522,9 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                             }
                             var showWindInfo by remember { mutableStateOf(false) }
                             var showSunInfo by remember { mutableStateOf(false) }
-                            val sunT = adjDay(d0).sunH
-                            val sunR = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } * (if (d0.sunH > 0.0) (adjDay(d0).sunH ?: d0.sunH) / d0.sunH else 1.0) }
+                            // Sonnenstunden: Gesamt und Rest stammen aus denselben Stundenwerten (nie Rest größer/kleiner als passend)
+                            val sunT = d0.sunH
+                            val sunR = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } }
                             val lineTxt = androidx.compose.ui.text.buildAnnotatedString {
                                 val link = androidx.compose.ui.text.SpanStyle(color = Gold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
                                 uvNow?.let { append("UV-Index " + Calc.fmt1(it) + " · ") }
