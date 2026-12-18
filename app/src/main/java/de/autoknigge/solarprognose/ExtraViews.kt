@@ -636,6 +636,48 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 Text(if (deckt) "Überschuss Erzeugung / Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung / Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
             }
         }
+        // Geschätzter Zusatzverbrauch: Solarstrom, der hinter dem Zähler direkt verbraucht oder gespeichert wird und deshalb weder in der Einspeisung noch in der Netzlast steht.
+        // Rechnung: 20 % der installierten Leistung bei höchstem Sonnenstand (Lücke zwischen Spitzeneinspeisung heute und Anteil 2019, Energy-Charts) x Sonnenstandsverlauf (Jahreszeit, Uhrzeit) x Wetterfaktor (Einspeisung zu möglicher Einspeisung)
+        val capNow = cap
+        if (lastKnown != null && capNow != null && series.v["Solar"] != null) {
+            val bz = ZoneId.of("Europe/Berlin")
+            val todayD = java.time.LocalDate.now(bz)
+            val solarArr = series.v["Solar"]!!
+            fun refGwAt(tt: Long): Double {
+                val o = opt
+                val d = Instant.ofEpochSecond(tt).atZone(bz).toLocalDate()
+                return if (o != null && !d.isBefore(todayD.minusDays(1)) && !d.isAfter(todayD)) o.gw[((tt % 86400L) / 900L).toInt().coerceIn(0, 95)] else clearSkyGw(tt, capNow.solarGw)
+            }
+            fun hiddenAt(i: Int): Double {
+                val tt = series.t[i]
+                val sinEl = clearSkyGw(tt, 1.0) / 0.65
+                if (sinEl <= 0.0) return 0.0
+                val ref = refGwAt(tt)
+                val w = if (ref > 0.5) (solarArr[i] / 1000.0 / ref).coerceIn(0.0, 1.0) else 0.0
+                return 0.20 * capNow.solarGw * sinEl * w
+            }
+            val hid = if (s != null) hiddenAt(s.coerceIn(0, n - 1)) else (0 until n).map { hiddenAt(it) }.average()
+            val netGw = lastKnown / 1000.0
+            val total = netGw + hid
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Text("Gesamtverbrauch (geschätzt)", fontSize = 12.sp, color = LocalMuted.current)
+                Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(26.dp).clip(RoundedCornerShape(6.dp))) {
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight((netGw / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0x40FFFFFF)), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                            Text("Netzlast " + Calc.fmt1(netGw) + " GW", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                        }
+                        if (hid >= 0.3) Box(Modifier.weight((hid / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0xFF7FA6D9)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text("+ ca. " + Calc.fmt1(hid) + " GW", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                Text(
+                    if (hid >= 0.3) "Zusatz (Schätzung): Solarstrom, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast und belastet das öffentliche Netz nicht. Gesamt ca. " + Calc.fmt0(total) + " GW."
+                    else "Zu dieser Zeit kein nennenswerter Zusatz (kaum Sonne). Nicht enthalten: Eigenerzeugung der Industrie.",
+                    fontSize = 11.sp, color = LocalMuted.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+        }
         if (lastKnown == null) {
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
                 Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFE3B341)), contentAlignment = androidx.compose.ui.Alignment.Center) {
