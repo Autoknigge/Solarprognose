@@ -250,8 +250,7 @@ fun TodayCard(total: Double, rest: Double, nowKw: Double? = null, sunTotal: Doub
             if (frac < 0.999f) Box(Modifier.weight(1f - frac).fillMaxHeight().background(GoldSoft.copy(alpha = 0.35f)))
         }
         Text(
-            (if (sunTotal != null) "Sonne heute " + Calc.fmt1(sunTotal) + " h" + (if (sunRest != null) ", noch " + Calc.fmt1(sunRest) + " h" else "") + " · " else "") +
-                (if (satNote != null) satNote else "„Bisher“ aus dem Wetter berechnet, nicht gemessen."),
+            (if (satNote != null) satNote else "„Bisher“ aus dem Wetter berechnet, nicht gemessen."),
             fontSize = 11.sp, color = Muted, lineHeight = 15.sp
         )
         if (diag != null || onStation != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
