@@ -537,7 +537,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                     append(" " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft")
                                 }
                                 if (curH.gust >= 20.0) append((if (curH.wind >= 0.0) " · " else (if (length > 0) "\n" else "")) + "Böen " + Calc.fmt0(curH.gust) + " km/h")
-                                if (sunT != null) append((if (length > 0) " · " else "") + "Sonne " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
+                                if (sunT != null) append((if (length > 0) "\n" else "") + "Sonne " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
                             }
                             androidx.compose.foundation.text.ClickableText(
                                 text = lineTxt,
