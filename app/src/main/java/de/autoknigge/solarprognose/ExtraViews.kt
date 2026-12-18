@@ -627,7 +627,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 Text("Erzeugung in % der Last von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
-                Text(if (deckt) "Im Vergleich von Last und Erzeugung gibt es einen Überschuss von " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Im Vergleich von Last und Erzeugung fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
+                Text(if (deckt) "Überschuss Erzeugung / Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung / Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
             }
         }
         if (lastKnown == null) {
