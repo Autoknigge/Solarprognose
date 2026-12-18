@@ -386,15 +386,15 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
                             fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
                         )
                         Text(
-                            "Theoretisch erzielt bis " + heute + ": " + Calc.fmt0(ytdSum) + " kWh, das liegt " + (if (dev >= 0) Calc.fmt1(dev) + " % über" else Calc.fmt1(-dev) + " % unter") + " der Prognose bis " + heute + " und beträgt " + (if (ytdSum >= total) "bereits jetzt " else "jetzt ") + Calc.fmt0(ytdSum / total * 100.0) + " % der Prognose für das gesamte Jahr " + today.year,
+                            "Theoretisch erzielt bis " + heute + ": " + Calc.fmt0(ytdSum) + " kWh (" + (if (dev >= 0) Calc.fmt1(dev) + "% über" else Calc.fmt1(-dev) + "% unter") + " der Prognose bis heute). Damit " + (if (ytdSum >= total) "bereits jetzt " else "jetzt ") + Calc.fmt0(ytdSum / total * 100.0) + "% der Vorhersage für das gesamte Jahr " + today.year,
                             fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
                         )
                         val proj = ytdSum + (total - expected)
                         val devY = (proj / total - 1.0) * 100.0
                         Text(
-                            "Hochrechnung bis Jahresende: " + Calc.fmt0(proj) + " kWh (erzielt plus Restprognose von " + Calc.fmt0(total - expected) + " kWh), dann ist das Ergebnis " +
-                                (if (devY >= 0) Calc.fmt1(devY) + " % über" else Calc.fmt1(-devY) + " % unter") + " der Jahresprognose.",
-                            fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
+                            "Hochrechnung bis Jahresende: " + Calc.fmt0(proj) + " kWh (Stand heute + Restprognose von " + Calc.fmt0(total - expected) + " kWh), damit läge das Jahresergebnis " +
+                                (if (devY >= 0) Calc.fmt1(devY) + "% über" else Calc.fmt1(-devY) + "% unter") + " der ursprünglichen Jahresprognose.",
+                            fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)
                         )
                     }
                 }
