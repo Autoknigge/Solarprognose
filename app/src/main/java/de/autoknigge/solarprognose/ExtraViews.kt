@@ -367,11 +367,11 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
             if (s != null && s < months.size) {
                 val days = YearMonth.of(today.year, s + 1).lengthOfMonth()
                 val mk = marks?.getOrNull(s)?.takeIf { s <= today.monthValue - 1 }
-                Text(names[s] + ": Prognose " + Calc.fmt0(months[s]) + " kWh · Ø " + Calc.fmt1(months[s] / days) + " kWh pro Tag", fontSize = 12.5.sp, color = Muted, lineHeight = 17.sp)
+                Text(names[s] + ": Prognose " + Calc.fmt0(months[s]) + " kWh · Ø " + Calc.fmt1(months[s] / days) + " kWh pro Tag", fontSize = 12.5.sp, color = Muted, lineHeight = 17.sp, modifier = Modifier.clickable { sel = null })
                 if (mk != null) Text(
                     "Erzielt " + today.year + (if (s == today.monthValue - 1) " bisher" else "") + ": " + Calc.fmt0(mk) + " kWh · " +
                         Calc.fmt0(if (months[s] > 0) mk / months[s] * 100.0 else 0.0) + " % der Prognose erreicht",
-                    fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
+                    fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp, modifier = Modifier.clickable { sel = null }
                 )
             } else {
                 if (ytdSum != null && total > 0) {
@@ -412,7 +412,7 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
                 fontSize = 11.5.sp, color = Muted
             )
         }
-        MonthChart(values = months, currentMonth = today.monthValue - 1, selected = sel, onSelect = { sel = it }, marks = marks)
+        MonthChart(values = months, currentMonth = today.monthValue - 1, selected = sel, onSelect = { sel = if (sel == it) null else it }, marks = marks)
         val yrs = Regex("Jahre (\\d{4}) bis (\\d{4})").find(data.label)
         Text(
             if (data.label.contains("Open-Meteo") && yrs != null)
