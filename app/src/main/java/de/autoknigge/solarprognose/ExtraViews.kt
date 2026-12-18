@@ -564,6 +564,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
     // Tag: letzter Zeitpunkt (aktuell). Woche und Jahr: zuerst der Durchschnitt des ganzen Zeitraums, ein Zeitpunkt nur nach Antippen.
     var sel by remember(series, range) { mutableStateOf<Int?>(if (range == 0) series?.t?.let { it.size - 1 } else null) }
     // CO2 je kWh: aus dem Erzeugungsmix mit festen Durchschnittsfaktoren geschätzt (Energy-Charts liefert dafür keine Daten)
+    var showCo2 by remember { mutableStateOf(false) }
     val co2 = series?.let { sr ->
         val nn = sr.t.size
         val si = sel
@@ -577,9 +578,21 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
     }
     SectionCard(
         title = "Strommix Deutschland",
-        trailing = co2?.let { c -> { Text("≈ " + Calc.fmt0(c) + " g CO₂/kWh*", fontSize = 11.sp, color = Color(0xFF9A9A9A)) } },
+        trailing = co2?.let { c -> { Text("≈ " + Calc.fmt0(c) + " g CO₂/kWh", fontSize = 11.sp, color = Color(0xFF9A9A9A), textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.clickable { showCo2 = true }) } },
         bg = Color.Black, borderColor = Color(0xFF3A3A3A), inkColor = Color(0xFFEDEDED), mutedColor = Color(0xFF9A9A9A), darken = 0f
     ) {
+        if (showCo2) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCo2 = false },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { showCo2 = false }) { Text("Schließen") } },
+            title = { Text("CO₂ je kWh") },
+            text = {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Der Wert ist eine Schätzung, keine Messung. Er wird aus dem angezeigten Strommix berechnet: Jeder Energieträger hat einen festen Durchschnittswert (Lebenszyklus inklusive Vorkette, Deutschland). Dieser Wert wird mit der jeweiligen Erzeugung multipliziert. Die Summe geteilt durch die gesamte Erzeugung ergibt g CO₂ je kWh.", fontSize = 13.sp)
+                    Text("Braunkohle 1105 g, Steinkohle 970 g, Erdgas 460 g, Sonstige 500 g, Biomasse 290 g, Pumpspeicher 86 g, Solar 56 g, Batterie 55 g, Wind und Wasserkraft je 12 g.", fontSize = 13.sp)
+                    Text("Importierter Strom ist nicht enthalten. Beim Tag gilt der angetippte Zeitpunkt, bei Woche und Jahr der Durchschnitt des Zeitraums oder der angetippte Punkt.", fontSize = 13.sp)
+                }
+            }
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Tag", "Woche", "Jahr").forEachIndexed { i, label ->
                 val on = i == range
