@@ -741,6 +741,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         }
         // Vorläufige Zeit: nur Solar, Wind und Last kommen aus der Prognose, alles andere ist der letzte Messwert (mit * gekennzeichnet)
         val vorlaeufig = s != null && series.estFrom in 1..s
+        Text("Energieträger mit Anteil an der Erzeugung", fontSize = 12.sp, color = LocalMuted.current, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
         MIX_GROUPS_UI.forEach {
             val alt = if (vorlaeufig && it != "Wind" && it != "Solar") "*" else ""
             if (it == "Pumpspeicher") storage(it + alt, it, "PumpLaden", colors[it] ?: Color.Gray)
