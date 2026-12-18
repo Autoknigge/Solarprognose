@@ -608,6 +608,26 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
         }
         Text(head + " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW" + (series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { " · Last (öffentlich, ohne Eigenverbrauch) " + Calc.fmt1(it / 1000.0) + " GW" } ?: "") + " (Prozent = Anteil an der Erzeugung)", fontSize = 12.sp, color = LocalMuted.current)
+        series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { lastMw ->
+            val scale = maxOf(lastMw, prod)
+            val lf = (lastMw / scale).toFloat().coerceIn(0.02f, 1f)
+            val pf = (prod / scale).toFloat().coerceIn(0.02f, 1f)
+            val deckt = prod >= lastMw
+            val okCol = Color(0xFF6FBF4A); val lowCol = Color(0xFFE3B341)
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+                Box(Modifier.fillMaxWidth().height(26.dp)) {
+                    Box(Modifier.fillMaxWidth(lf).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0x40FFFFFF)))
+                    Box(Modifier.fillMaxWidth(pf).fillMaxHeight(0.62f).align(androidx.compose.ui.Alignment.CenterStart).clip(RoundedCornerShape(6.dp)).background(if (deckt) okCol else lowCol))
+                    Row(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.weight(lf))
+                        Box(Modifier.fillMaxHeight().width(2.dp).background(Color.White))
+                        Spacer(Modifier.weight((1f - lf).coerceAtLeast(0.001f)))
+                    }
+                }
+                Text("Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW = " + Calc.fmt0(prod / lastMw * 100.0) + " % der Last (" + Calc.fmt1(lastMw / 1000.0) + " GW, weißer Strich)", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(top = 3.dp))
+                Text(if (deckt) "Überschuss " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW, geht in den Export" else "Es fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW, kommen aus dem Import", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
+            }
+        }
         val top = MIX_GROUPS_UI.maxOf { avg(it) / prod * 100.0 }.coerceAtLeast(1.0)
         @Composable fun bar(name: String, label: String, gwOnly: Boolean = false, tint: Color? = null) {
             val pct = avg(name) / prod * 100.0
