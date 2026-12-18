@@ -787,7 +787,10 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
             }
 
             Text(
-                "Wetterdaten: Open-Meteo.com (CC BY 4.0). Jahreswerte: PVGIS, Europäische Kommission (JRC). Börsenpreise: Energy-Charts, Fraunhofer ISE (CC BY 4.0). Gasspeicher: GIE AGSI+.",
+                "Quellen: Wetter- und Wolkendaten: Open-Meteo.com (CC BY 4.0). Jahreswerte: PVGIS, Europäische Kommission (JRC). " +
+                    "Strommix, Last und Börsenpreise: Energy-Charts, Fraunhofer ISE, energy-charts.info (CC BY 4.0); Import/Export: ENTSO-E. " +
+                    "Aufschläge auf den Börsenpreis: BDEW-Strompreisanalyse. Gasspeicher: GIE AGSI+. " +
+                    "Hinweise: Der Strommix zeigt die Nettostromerzeugung ohne Eigenerzeugung der Industrie. Die CO₂-Angabe (*) ist eine Schätzung aus dem Erzeugungsmix mit festen Durchschnittswerten je Energieträger, ohne Import.",
                 fontSize = 11.5.sp, color = Muted, lineHeight = 16.sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

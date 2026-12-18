@@ -476,7 +476,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct. Darauf kommen " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer, und zwar auf Börsenpreis und Aufschläge zusammen.", fontSize = 13.sp)
                     val c = spot.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
                     if (c != null) Text("Beispiel jetzt: (" + Calc.fmt2(c.ct) + " + " + Calc.fmt2(sur.netCt) + ") × " + String.format(Locale.GERMANY, "%.2f", 1.0 + sur.vat / 100.0) + " = " + Calc.fmt2((c.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) + " ct/kWh.", fontSize = 13.sp)
-                    Text("Nicht enthalten sind Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab. Quelle: " + sur.source + ".", fontSize = 13.sp)
+                    Text("Nicht enthalten sind Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab.", fontSize = 13.sp)
                 }
             }
         )
@@ -530,7 +530,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
         Text(
             (if (!hasTomorrow) "Die Preise für morgen veröffentlicht die Börse gegen 13 Uhr. " else "") +
                 (if (useSur && sur != null)
-                "Börsenpreis (Day-Ahead, DE-LU) plus durchschnittliche Aufschläge für Haushalte (" + Calc.fmt1(sur.netCt) + " ct/kWh: Netzentgelt, Konzessionsabgabe, Umlagen, Stromsteuer; Quelle " + sur.source + ") plus " + Calc.fmt0(sur.vat) + " % MwSt. Nicht enthalten: Vertriebskosten und Marge des Stromanbieters; dein tatsächlicher Preis weicht deshalb ab."
+                "Börsenpreis (Day-Ahead, DE-LU) plus durchschnittliche Aufschläge für Haushalte (" + Calc.fmt1(sur.netCt) + " ct/kWh: Netzentgelt, Konzessionsabgabe, Umlagen, Stromsteuer) plus " + Calc.fmt0(sur.vat) + " % MwSt. Nicht enthalten: Vertriebskosten und Marge des Stromanbieters; dein tatsächlicher Preis weicht deshalb ab."
             else "Netto-Börsenpreis (Day-Ahead, Gebotszone DE-LU) ohne Steuern, Abgaben und Netzentgelte.") +
                 (prices.lastOrNull()?.let { lp ->
                     val ez = Instant.ofEpochSecond(lp.start + 3600).atZone(ZoneId.of("Europe/Berlin"))
@@ -828,8 +828,6 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             }
         }
         if (series.estFrom >= 0) Text("Vorläufig: ab " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).hour, Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).minute) + " Solar, Wind und Last aus der Energy-Charts-Prognose" + ", Import/Export aus ENTSO-E, übrige Werte vom letzten Messwert fortgeschrieben.", fontSize = 10.5.sp, color = Color(0xFFE3B341), lineHeight = 14.sp)
-        Text("*CO₂: Schätzung aus dem Erzeugungsmix mit festen Durchschnittswerten je Energieträger, ohne Import.", fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp)
-        Text("Nettostromerzeugung: Anteile ohne Eigenerzeugung der Industrie. Quelle: Fraunhofer ISE, energy-charts.info (CC BY 4.0)", fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp)
     }
 }
 
@@ -872,7 +870,7 @@ fun GridNowCard(m: MixSeries) {
             }
         }
         Text(
-            "Anteil an der aktuellen Last (Stromverbrauch) in Deutschland. Quelle: Fraunhofer ISE, energy-charts.info (CC BY 4.0)",
+            "Anteil an der aktuellen Last (Stromverbrauch) in Deutschland.",
             fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp
         )
     }
@@ -1387,8 +1385,8 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
             Text("bedeckt", fontSize = 11.sp, color = LocalMuted.current)
         }
         Text(
-            if (d.hasLevels) "Wolkenanteil je Höhe aus den Druckflächen-Daten des Wettermodells, Höhen gerechnet. Quelle: Open-Meteo.com (CC BY 4.0)"
-            else "Höhendaten gerade nicht verfügbar: vereinfachte Darstellung mit tiefen, mittleren und hohen Wolken. Quelle: Open-Meteo.com (CC BY 4.0)",
+            if (d.hasLevels) "Wolkenanteil je Höhe aus den Druckflächen-Daten des Wettermodells, Höhen gerechnet."
+            else "Höhendaten gerade nicht verfügbar: vereinfachte Darstellung mit tiefen, mittleren und hohen Wolken.",
             fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp
         )
     }
