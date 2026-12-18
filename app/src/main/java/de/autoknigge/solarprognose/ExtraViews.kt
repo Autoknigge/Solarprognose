@@ -360,7 +360,7 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
     val total = months.sum()
     val names = arrayOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
     val today = LocalDate.now()
-    SectionCard(title = "Prognose 01.01.-31.12." + java.time.LocalDate.now().year + " (bei angegebener Verschattung): " + Calc.fmt0(total) + " kWh") {
+    SectionCard(title = "Prognose 01.01.-31.12." + java.time.LocalDate.now().year + " (bei angegebener Verschattung): " + Calc.fmt0(total) + " kWh", modifier = Modifier.clickable { sel = null }) {
         val s = sel
         val ytdSum = marks?.take(today.monthValue)?.sum()
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
