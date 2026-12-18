@@ -608,8 +608,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
         }
         val lastKnown = series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }
-        Text(head + (if (lastKnown == null) " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW (Prozent = Anteil an der Erzeugung)" else ""), fontSize = 12.sp, color = LocalMuted.current)
-        series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { lastMw ->
+        Text(head + "", fontSize = 12.sp, color = LocalMuted.current)
+        lastKnown?.let { lastMw ->
             val scale = maxOf(lastMw, prod)
             val lf = (lastMw / scale).toFloat().coerceIn(0.02f, 1f)
             val pf = (prod / scale).toFloat().coerceIn(0.02f, 1f)
@@ -629,6 +629,14 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 }
                 Text("Erzeugung in % der Last von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
                 Text(if (deckt) "Überschuss " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW, geht in den Export" else "Es fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW, kommen aus dem Import", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
+            }
+        }
+        if (lastKnown == null) {
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+                Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFE3B341)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text("Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                }
+                Text("Daten zur Last zzt. nicht bekannt", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
             }
         }
         val top = MIX_GROUPS_UI.maxOf { avg(it) / prod * 100.0 }.coerceAtLeast(1.0)
