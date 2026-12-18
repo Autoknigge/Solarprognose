@@ -522,6 +522,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                             }
                             var showWindInfo by remember { mutableStateOf(false) }
                             var showSunInfo by remember { mutableStateOf(false) }
+                            var showSunHInfo by remember { mutableStateOf(false) }
                             // Sonnenstunden: Gesamt und Rest stammen aus denselben Stundenwerten (nie Rest größer/kleiner als passend)
                             val sunT = d0.sunH
                             val sunR = nowC?.let { c -> if (d0.sunH == null) null else (Math.floor(c).toInt() + 1 until d0.end).sumOf { forecast.hours.getOrNull(it)?.sunH?.coerceAtLeast(0.0) ?: 0.0 } }
@@ -538,16 +539,34 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                     append(" " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft")
                                 }
                                 if (curH.gust >= 20.0) append((if (curH.wind >= 0.0) " · " else (if (length > 0) "\n" else "")) + "Böen " + Calc.fmt0(curH.gust) + " km/h")
-                                if (sunT != null) append((if (length > 0) " · " else "") + "Sonne " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
+                                if (sunT != null) {
+                                    append(if (length > 0) " · " else "")
+                                    pushStringAnnotation("info", "sunh"); withStyle(link) { append("Sonne") }; pop()
+                                    append(" " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
+                                }
                             }
                             androidx.compose.foundation.text.ClickableText(
                                 text = lineTxt,
                                 style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = Muted, lineHeight = 16.sp),
                                 onClick = { off ->
-                                    lineTxt.getStringAnnotations("info", off, off).firstOrNull()?.let { a -> if (a.item == "wind") showWindInfo = true else showSunInfo = true }
+                                    lineTxt.getStringAnnotations("info", off, off).firstOrNull()?.let { a -> if (a.item == "wind") showWindInfo = true else if (a.item == "sunh") showSunHInfo = true else showSunInfo = true }
                                 }
                             )
                             if (showWindInfo) WindInfoDialog(if (curH.wind >= 0.0) Extras.bft(curH.wind) else -1) { showWindInfo = false }
+                            if (showSunHInfo) androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { showSunHInfo = false },
+                                confirmButton = { androidx.compose.material3.TextButton(onClick = { showSunHInfo = false }) { Text("OK") } },
+                                title = { Text("Sonnenstunden") },
+                                text = {
+                                    Text(
+                                        "Die Zahl ist die Sonnenscheindauer für heute: Stunden, in denen die Sonne direkt scheint. „noch“ ist der Teil bis Sonnenuntergang, der noch vor dir liegt. " +
+                                            "Beide Werte stammen aus denselben Stundenwerten von Open-Meteo (Feld Sonnenscheindauer) für deinen Standort. " +
+                                            "Sie folgen nicht dem Wettermodell, das du gewählt hast, denn für die Modelle liegen nur Tagessummen vor, keine Stundenwerte. " +
+                                            "Der Wert ist eine Vorhersage, keine Messung. Bei dichter Bewölkung ist er klein oder null.",
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            )
                             if (showSunInfo) SunInfoDialog(plant.lat, plant.lon, forecast.timezone) { showSunInfo = false }
                         }
                         WeatherIcon(Extras.kindOfHour(curH), Modifier.align(Alignment.TopEnd))
