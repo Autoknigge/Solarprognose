@@ -628,7 +628,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 Text("Erzeugung in % der Last von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
-                Text(if (deckt) "Überschuss " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW, geht in den Export" else "Es fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW, kommen aus dem Import", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
+                Text(if (deckt) "Rechnerisch Überschuss: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW (vermutlich Export)" else "Rechnerisch fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW (vermutlich Import)", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
             }
         }
         if (lastKnown == null) {
