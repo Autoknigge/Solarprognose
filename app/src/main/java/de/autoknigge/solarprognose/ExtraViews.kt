@@ -607,7 +607,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             0 -> "Heute bis " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(lastT + 900).atZone(zone).hour, Instant.ofEpochSecond(lastT + 900).atZone(zone).minute)
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
         }
-        Text(head + " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW" + (series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { " · Last (öffentlich, ohne Eigenverbrauch) " + Calc.fmt1(it / 1000.0) + " GW" } ?: "") + " (Prozent = Anteil an der Erzeugung)", fontSize = 12.sp, color = LocalMuted.current)
+        val lastKnown = series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }
+        Text(head + (if (lastKnown == null) " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW" else " · Last = öffentliche Last ohne Eigenverbrauch") + " (Prozent bei den Energieträgern = Anteil an der Erzeugung)", fontSize = 12.sp, color = LocalMuted.current)
         series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { lastMw ->
             val scale = maxOf(lastMw, prod)
             val lf = (lastMw / scale).toFloat().coerceIn(0.02f, 1f)
