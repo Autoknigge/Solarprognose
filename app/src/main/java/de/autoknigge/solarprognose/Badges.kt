@@ -90,12 +90,12 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                 drawCircle(Brush.linearGradient(listOf(goldHi, gold, goldLo), start = o(20f, 10f), end = o(80f, 92f)), radius = 49.5f * s, center = o(50f, 50f))
                 drawCircle(
                     Brush.radialGradient(listOf(androidx.compose.ui.graphics.lerp(col, Color.White, 0.40f), col, androidx.compose.ui.graphics.lerp(col, Color.Black, 0.35f)), center = o(36f, 26f), radius = 85f * s),
-                    radius = 47.5f * s, center = o(50f, 50f)
+                    radius = 47.8f * s, center = o(50f, 50f)
                 )
-                drawCircle(Brush.linearGradient(listOf(goldLo, gold, goldHi), start = o(20f, 10f), end = o(80f, 92f)), radius = 41.5f * s, center = o(50f, 50f))
+                drawCircle(Brush.linearGradient(listOf(goldLo, gold, goldHi), start = o(20f, 10f), end = o(80f, 92f)), radius = 44.5f * s, center = o(50f, 50f))
                 drawCircle(
                     Brush.radialGradient(listOf(Color(0xFF454545), Color(0xFF050505)), center = o(40f, 34f), radius = 70f * s),
-                    radius = 39.5f * s, center = o(50f, 50f)
+                    radius = 43.5f * s, center = o(50f, 50f)
                 )
             }
             val dim = col.copy(alpha = 0.35f)
@@ -184,8 +184,8 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                     drawCircle(col, radius = 2.4f * s, center = o(50f, 33f))
                 }
                 BadgeKind.TANK -> {
-                    val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(o(10.5f, 10.5f), Size(79f * s, 79f * s))) }
-                    val yl = (89f - f * 78f) * s
+                    val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(o(6.5f, 6.5f), Size(87f * s, 87f * s))) }
+                    val yl = (93f - f * 86f) * s
                     fun wavePath(closed: Boolean) = Path().apply {
                         if (closed) { moveTo(8f * s, 95f * s); lineTo(8f * s, yl) } else moveTo(8f * s, yl)
                         var x = 8f
@@ -206,11 +206,11 @@ fun GaugeBadge(kind: BadgeKind, frac: Float, state: Int, label: String, caption:
                 }
             }
             // Prozentzahl mittig: über der gefüllten Fläche dunkel mit weißem Rand, sonst weiß mit schwarzem Rand
-            val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 89f - f * 78f }) * s
-            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 23f else 28f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
+            val yLine = (when (kind) { BadgeKind.SUN -> 95f - f * 90f; BadgeKind.WIND -> 80f - f * 44f; BadgeKind.TANK -> 93f - f * 86f }) * s
+            val ts = (if (kind == BadgeKind.TANK) (if (label.length >= 4) 25f else 30f) else if (kind == BadgeKind.SUN) (if (label.length >= 4) 15f else 19f) else (if (label.length >= 4) 17f else 22f)) * s
             // Tank: Zahl steht ganz in einem Bereich, bei Füllstand unter 50 % im leeren oberen, sonst im gefüllten unteren Teil (nie auf der Trennlinie)
-            val tankLine = 89f - f * 78f
-            val ty = (if (kind == BadgeKind.WIND) 68f else if (kind == BadgeKind.TANK) (if (f < 0.5f) (10.5f + tankLine) / 2f else (tankLine + 89.5f) / 2f) else 50f) * s
+            val tankLine = 93f - f * 86f
+            val ty = (if (kind == BadgeKind.WIND) 68f else if (kind == BadgeKind.TANK) (if (f < 0.5f) (6.5f + tankLine) / 2f else (tankLine + 93.5f) / 2f) else 50f) * s
             drawIntoCanvas { cv ->
                 val nc = cv.nativeCanvas
                 fun pass(top: Float, bottom: Float, fill: Int, edge: Int) {
