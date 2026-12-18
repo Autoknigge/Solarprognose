@@ -608,7 +608,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
         }
         val lastKnown = series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }
-        Text(head + (if (lastKnown == null) " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW" else " · Last = öffentliche Last ohne Eigenverbrauch") + " (Prozent bei den Energieträgern = Anteil an der Erzeugung)", fontSize = 12.sp, color = LocalMuted.current)
+        Text(head + (if (lastKnown == null) " · Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW (Prozent = Anteil an der Erzeugung)" else ""), fontSize = 12.sp, color = LocalMuted.current)
         series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }?.let { lastMw ->
             val scale = maxOf(lastMw, prod)
             val lf = (lastMw / scale).toFloat().coerceIn(0.02f, 1f)
