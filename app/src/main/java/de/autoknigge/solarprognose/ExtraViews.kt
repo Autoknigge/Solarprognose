@@ -360,7 +360,7 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
     val total = months.sum()
     val names = arrayOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
     val today = LocalDate.now()
-    SectionCard(title = "Jahresprognose komplett " + java.time.LocalDate.now().year + " (bei angegebener Verschattung): " + Calc.fmt0(total) + " kWh") {
+    SectionCard(title = "Jahresprognose " + java.time.LocalDate.now().year + " komplett (bei angegebener Verschattung): " + Calc.fmt0(total) + " kWh") {
         val s = sel
         val ytdSum = marks?.take(today.monthValue)?.sum()
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -381,17 +381,17 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
                     if (expected > 0) {
                         val dev = (ytdSum / expected - 1.0) * 100.0
                         Text(
-                            "Prognose 01. Jan. bis heute: " + Calc.fmt0(expected) + " kWh",
+                            "Prognose 01. Jan. bis heute war: " + Calc.fmt0(expected) + " kWh",
                             fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
                         )
                         Text(
-                            "Erzielt bis heute: " + Calc.fmt0(ytdSum) + " kWh (" + (if (dev >= 0) Calc.fmt1(dev) + " % über" else Calc.fmt1(-dev) + " % unter") + " der Prognose bis heute; " + Calc.fmt0(ytdSum / total * 100.0) + " % der Jahresprognose)",
+                            "Erzielt bis heute: " + Calc.fmt0(ytdSum) + " kWh (" + (if (dev >= 0) Calc.fmt1(dev) + " % über" else Calc.fmt1(-dev) + " % unter") + " der Prognose bis heute und " + Calc.fmt0(ytdSum / total * 100.0) + " % der Ganzjahresprognose)",
                             fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
                         )
                         val proj = ytdSum + (total - expected)
                         val devY = (proj / total - 1.0) * 100.0
                         Text(
-                            "Hochrechnung bis Jahresende: " + Calc.fmt0(proj) + " kWh (erzielt plus Restprognose von " + Calc.fmt0(total - expected) + " kWh), " +
+                            "Hochrechnung bis Jahresende: " + Calc.fmt0(proj) + " kWh (erzielt plus Restprognose von " + Calc.fmt0(total - expected) + " kWh), dann " +
                                 (if (devY >= 0) Calc.fmt1(devY) + " % über" else Calc.fmt1(-devY) + " % unter") + " der Jahresprognose.",
                             fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
                         )
