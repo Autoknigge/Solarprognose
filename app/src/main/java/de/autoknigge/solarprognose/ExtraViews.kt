@@ -645,8 +645,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         Spacer(Modifier.weight((1f - lf).coerceAtLeast(0.001f)))
                     }
                 }
-                Text("Erzeugung in % der Last inkl. Speicher-Laden von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
-                Text(if (deckt) "Überschuss Erzeugung / Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung / Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
+                Text("Erzeugung in % der Last (inkl. Speicher-Laden) von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
+                Text(if (deckt) "Überschuss Erzeugung - Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung - Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
             }
         }
         // Geschätzter Zusatzverbrauch: Solarstrom, der hinter dem Zähler direkt verbraucht oder gespeichert wird und deshalb weder in der Einspeisung noch in der Netzlast steht.
