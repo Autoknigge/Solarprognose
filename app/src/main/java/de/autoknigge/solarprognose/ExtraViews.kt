@@ -380,16 +380,17 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
                     val expected = months.take(mi).sum() + months[mi] * frac
                     if (expected > 0) {
                         val dev = (ytdSum / expected - 1.0) * 100.0
+                        val heute = String.format(Locale.GERMANY, "%02d.%02d.", today.dayOfMonth, today.monthValue)
                         Text(
-                            "Prognose 01. Jan. bis heute war: " + Calc.fmt0(expected) + " kWh",
+                            "Prognose 01. Jan. bis " + heute + " war: " + Calc.fmt0(expected) + " kWh",
                             fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
                         )
                         Text(
-                            "Erzielt bis heute: " + Calc.fmt0(ytdSum) + " kWh",
+                            "Theoretisch erzielt bis " + heute + ": " + Calc.fmt0(ytdSum) + " kWh",
                             fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
                         )
                         Text(
-                            (if (dev >= 0) Calc.fmt1(dev) + " % über" else Calc.fmt1(-dev) + " % unter") + " der Prognose bis heute und " + Calc.fmt0(ytdSum / total * 100.0) + " % der Ganzjahresprognose",
+                            (if (dev >= 0) Calc.fmt1(dev) + " % über" else Calc.fmt1(-dev) + " % unter") + " der Prognose bis " + heute + " und " + Calc.fmt0(ytdSum / total * 100.0) + " % der Ganzjahresprognose",
                             fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
                         )
                         val proj = ytdSum + (total - expected)
