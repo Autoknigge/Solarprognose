@@ -645,7 +645,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         Spacer(Modifier.weight((1f - lf).coerceAtLeast(0.001f)))
                     }
                 }
-                Text("Erzeugung in % der Last inkl. Speicher-Laden von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
+                Text("Erzeugung in % der Last inkl. Speicher-Laden von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
                 Text(if (deckt) "Überschuss Erzeugung / Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung / Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
             }
         }
@@ -681,11 +681,10 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         Box(Modifier.weight((netGw / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0x40FFFFFF)), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                             Text("Netzlast " + Calc.fmt1(netGw) + " GW", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
-                        if (hid >= 0.3) Box(Modifier.weight((hid / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0xFF7FA6D9)), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                            Text("+ ca. " + Calc.fmt1(hid) + " GW", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
-                        }
+                        if (hid >= 0.3) Box(Modifier.weight((hid / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0xFF7FA6D9)))
                     }
                 }
+                if (hid >= 0.3) Text("Blau: + ca. " + Calc.fmt1(hid) + " GW Zusatz", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF7FA6D9), modifier = Modifier.padding(top = 3.dp))
                 Text(
                     if (hid >= 0.3) "Zusatz (Schätzung): Solarstrom hinter dem Zähler, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast und belastet das öffentliche Netz nicht. Bei viel Sonne bleibt der Zusatz begrenzt, der Rest geht ins Netz. Geeicht auf Fraunhofer ISE (Eigenverbrauch ca. 15 TWh im Jahr). Nicht enthalten: Eigenerzeugung der Industrie. Gesamt ca. " + Calc.fmt0(total) + " GW."
                     else "Zu dieser Zeit kein nennenswerter Zusatz (kaum Sonne). Nicht enthalten: Eigenerzeugung der Industrie.",
