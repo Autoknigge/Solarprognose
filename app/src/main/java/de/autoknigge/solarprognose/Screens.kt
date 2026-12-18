@@ -512,8 +512,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     Box(
                         Modifier.fillMaxWidth().clip(shapeJ).background(cardBrush(Panel2)).border(1.dp, Gold.copy(alpha = 0.55f), shapeJ).padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Column(Modifier.padding(end = 44.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column {
+                            Row(Modifier.padding(end = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(Calc.fmt1(curH.temp) + " °C", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
                                 Column {
                                     Text("Wolken " + Calc.fmt0(curH.cloud) + " %", fontSize = 14.sp, color = Muted, lineHeight = 16.sp)
@@ -537,7 +537,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                     append(" " + Extras.windDirText(curH.windDir) + " " + Extras.bft(curH.wind) + " Bft")
                                 }
                                 if (curH.gust >= 20.0) append((if (curH.wind >= 0.0) " · " else (if (length > 0) "\n" else "")) + "Böen " + Calc.fmt0(curH.gust) + " km/h")
-                                if (sunT != null) append((if (length > 0) "\n" else "") + "Sonne " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
+                                if (sunT != null) append((if (length > 0) " · " else "") + "Sonne " + Calc.fmt1(sunT) + " h" + (if (sunR != null) ", noch " + Calc.fmt1(sunR) + " h" else ""))
                             }
                             androidx.compose.foundation.text.ClickableText(
                                 text = lineTxt,
@@ -549,7 +549,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                             if (showWindInfo) WindInfoDialog(if (curH.wind >= 0.0) Extras.bft(curH.wind) else -1) { showWindInfo = false }
                             if (showSunInfo) SunInfoDialog(plant.lat, plant.lon, forecast.timezone) { showSunInfo = false }
                         }
-                        WeatherIcon(Extras.kindOfHour(curH), Modifier.align(Alignment.CenterEnd))
+                        WeatherIcon(Extras.kindOfHour(curH), Modifier.align(Alignment.TopEnd))
                     }
                 }
                 // Erste volle kWh des Tages: Stundenleistung (nach gewähltem Modell und Korrektur) aufsummiert, innerhalb der Stunde interpoliert
