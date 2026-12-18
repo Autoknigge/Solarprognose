@@ -386,7 +386,11 @@ fun YearCard(kwp: Double, data: YearData, marks: List<Double>? = null) {
                             fontSize = 12.5.sp, color = Color.White, lineHeight = 17.sp
                         )
                         Text(
-                            "Theoretisch erzielt bis " + heute + ": " + Calc.fmt0(ytdSum) + " kWh (" + (if (dev >= 0) Calc.fmt1(dev) + "% über" else Calc.fmt1(-dev) + "% unter") + " der Prognose bis heute). Damit " + (if (ytdSum >= total) "bereits jetzt " else "jetzt ") + Calc.fmt0(ytdSum / total * 100.0) + "% der Vorhersage für das gesamte Jahr " + today.year,
+                            "Theoretisch erzielt bis " + heute + ": " + Calc.fmt0(ytdSum) + " kWh (" + (if (dev >= 0) Calc.fmt1(dev) + "% über" else Calc.fmt1(-dev) + "% unter") + " der Prognose bis heute).",
+                            fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
+                        )
+                        Text(
+                            "Deine Anlage hat " + (if (ytdSum >= total) "bereits jetzt " else "") + Calc.fmt0(ytdSum / total * 100.0) + "% der Vorhersage für das gesamte Jahr " + today.year + " erzielt.",
                             fontSize = 12.5.sp, color = Color(0xFFFF9A2E), lineHeight = 17.sp
                         )
                         val proj = ytdSum + (total - expected)
