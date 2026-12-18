@@ -561,7 +561,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                                     Text(
                                         "Die Zahl ist die Sonnenscheindauer für heute: Stunden, in denen die Sonne direkt scheint. „noch“ ist der Teil bis Sonnenuntergang, der noch vor dir liegt. " +
                                             "Beide Werte stammen aus denselben Stundenwerten von Open-Meteo (Feld Sonnenscheindauer) für deinen Standort. " +
-                                            "Die Sonnenstunden sind unabhängig vom Wettermodell, das du gewählt hast: Für die einzelnen Modelle liegen nur Tagessummen vor, keine Stundenwerte. " +
+                                            "Die Sonnenstunden sind unabhängig vom Wettermodell, das du gewählt hast. " +
                                             "Der Wert ist eine Vorhersage, keine Messung. Bei dichter Bewölkung ist er klein oder null.",
                                         fontSize = 14.sp
                                     )
