@@ -675,7 +675,22 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val netGw = lastKnown / 1000.0
             val total = netGw + hid
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                Text("Gesamtverbrauch (geschätzt)", fontSize = 12.sp, color = LocalMuted.current)
+                var showGes by remember { mutableStateOf(false) }
+                if (showGes) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showGes = false },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { showGes = false }) { Text("Schließen") } },
+                    title = { Text("Gesamtverbrauch (geschätzt)") },
+                    text = {
+                        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Grau: Netzlast, gemessener Verbrauch aus dem öffentlichen Netz.", fontSize = 13.sp)
+                            Text("Blau: geschätzter Solarstrom hinter dem Zähler, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast.", fontSize = 13.sp)
+                            Text("Bei viel Sonne bleibt der Zusatz begrenzt, der Rest geht ins Netz.", fontSize = 13.sp)
+                            Text("Eichung: Fraunhofer ISE, Eigenverbrauch ca. 15 TWh im Jahr.", fontSize = 13.sp)
+                            Text("Nicht enthalten: Eigenerzeugung der Industrie.", fontSize = 13.sp)
+                        }
+                    }
+                )
+                Text("Gesamtverbrauch (geschätzt): ca. " + Calc.fmt0(total) + " GW", fontSize = 12.sp, color = LocalMuted.current, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.clickable { showGes = true })
                 Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(26.dp).clip(RoundedCornerShape(6.dp))) {
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight((netGw / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0x40FFFFFF)), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
@@ -685,11 +700,6 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 if (hid >= 0.3) Text("Blau: + ca. " + Calc.fmt1(hid) + " GW Zusatz", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF7FA6D9), modifier = Modifier.padding(top = 3.dp))
-                Text(
-                    if (hid >= 0.3) "Zusatz (Schätzung): Solarstrom hinter dem Zähler, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast und belastet das öffentliche Netz nicht. Bei viel Sonne bleibt der Zusatz begrenzt, der Rest geht ins Netz. Geeicht auf Fraunhofer ISE (Eigenverbrauch ca. 15 TWh im Jahr). Nicht enthalten: Eigenerzeugung der Industrie. Gesamt ca. " + Calc.fmt0(total) + " GW."
-                    else "Zu dieser Zeit kein nennenswerter Zusatz (kaum Sonne). Nicht enthalten: Eigenerzeugung der Industrie.",
-                    fontSize = 11.sp, color = LocalMuted.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp)
-                )
             }
         }
         if (lastKnown == null) {
