@@ -637,7 +637,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             }
         }
         // Geschätzter Zusatzverbrauch: Solarstrom, der hinter dem Zähler direkt verbraucht oder gespeichert wird und deshalb weder in der Einspeisung noch in der Netzlast steht.
-        // Rechnung: 20 % der installierten Leistung bei höchstem Sonnenstand (Lücke zwischen Spitzeneinspeisung heute und Anteil 2019, Energy-Charts) x Sonnenstandsverlauf (Jahreszeit, Uhrzeit) x Wetterfaktor (Einspeisung zu möglicher Einspeisung)
+        // Rechnung: Dachproduktion (65 % der installierten Leistung x Sonnenstandsverlauf x Wetterfaktor aus Einspeisung/möglicher Einspeisung), gesättigt mit dp/(1+dp/5,4 GW).
+        // Eichung: Eigenverbrauch Fraunhofer ISE (2024: 12,3 TWh, 2025 geschätzt ca. 15-17 TWh) = Jahresmittel ca. 1,7 GW, Spitze Sommer ca. 5 GW, Winter bei trübem Wetter ca. 1 GW.
         val capNow = cap
         if (lastKnown != null && capNow != null && series.v["Solar"] != null) {
             val bz = ZoneId.of("Europe/Berlin")
@@ -650,11 +651,12 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             }
             fun hiddenAt(i: Int): Double {
                 val tt = series.t[i]
-                val sinEl = clearSkyGw(tt, 1.0) / 0.65
-                if (sinEl <= 0.0) return 0.0
+                val sky = clearSkyGw(tt, capNow.solarGw)
+                if (sky <= 0.0) return 0.0
                 val ref = refGwAt(tt)
                 val w = if (ref > 0.5) (solarArr[i] / 1000.0 / ref).coerceIn(0.0, 1.0) else 0.0
-                return 0.20 * capNow.solarGw * sinEl * w
+                val dachGw = 0.65 * sky * w // Dachanlagen (ca. 65 % der Leistung), Wetter aus Einspeisung
+                return dachGw / (1.0 + dachGw / 5.4) // Sättigung: Aufnahmefähigkeit der Verbraucher, geeicht auf ca. 15 TWh/Jahr
             }
             val hid = if (s != null) hiddenAt(s.coerceIn(0, n - 1)) else (0 until n).map { hiddenAt(it) }.average()
             val netGw = lastKnown / 1000.0
@@ -672,7 +674,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     }
                 }
                 Text(
-                    if (hid >= 0.3) "Zusatz (Schätzung): Solarstrom, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast und belastet das öffentliche Netz nicht. Gesamt ca. " + Calc.fmt0(total) + " GW."
+                    if (hid >= 0.3) "Zusatz (Schätzung): Solarstrom hinter dem Zähler, der direkt verbraucht oder gespeichert wird. Er steht nicht in der Netzlast und belastet das öffentliche Netz nicht. Bei viel Sonne bleibt der Zusatz begrenzt, der Rest geht ins Netz. Geeicht auf Fraunhofer ISE (Eigenverbrauch ca. 15 TWh im Jahr). Nicht enthalten: Eigenerzeugung der Industrie. Gesamt ca. " + Calc.fmt0(total) + " GW."
                     else "Zu dieser Zeit kein nennenswerter Zusatz (kaum Sonne). Nicht enthalten: Eigenerzeugung der Industrie.",
                     fontSize = 11.sp, color = LocalMuted.current, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp)
                 )
