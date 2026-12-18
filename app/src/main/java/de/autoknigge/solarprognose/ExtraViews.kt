@@ -615,16 +615,18 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             val deckt = prod >= lastMw
             val okCol = Color(0xFF6FBF4A); val lowCol = Color(0xFFE3B341)
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-                Box(Modifier.fillMaxWidth().height(26.dp)) {
+                Box(Modifier.fillMaxWidth().height(34.dp)) {
                     Box(Modifier.fillMaxWidth(lf).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0x40FFFFFF)))
-                    Box(Modifier.fillMaxWidth(pf).fillMaxHeight(0.62f).align(androidx.compose.ui.Alignment.CenterStart).clip(RoundedCornerShape(6.dp)).background(if (deckt) okCol else lowCol))
+                    Box(Modifier.fillMaxWidth(pf).fillMaxHeight(0.82f).align(androidx.compose.ui.Alignment.CenterStart).clip(RoundedCornerShape(6.dp)).background(if (deckt) okCol else lowCol), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text("Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW · " + Calc.fmt0(prod / lastMw * 100.0) + " %", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                    }
                     Row(Modifier.fillMaxSize()) {
                         Spacer(Modifier.weight(lf))
                         Box(Modifier.fillMaxHeight().width(2.dp).background(Color.White))
                         Spacer(Modifier.weight((1f - lf).coerceAtLeast(0.001f)))
                     }
                 }
-                Text("Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW = " + Calc.fmt0(prod / lastMw * 100.0) + " % der Last (" + Calc.fmt1(lastMw / 1000.0) + " GW, weißer Strich)", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(top = 3.dp))
+                Text("Last " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich), Erzeugung in Prozent der Last", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(top = 3.dp))
                 Text(if (deckt) "Überschuss " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW, geht in den Export" else "Es fehlen " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW, kommen aus dem Import", fontSize = 12.sp, color = if (deckt) okCol else lowCol)
             }
         }
