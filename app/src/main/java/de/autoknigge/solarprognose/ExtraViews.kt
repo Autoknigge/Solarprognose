@@ -703,10 +703,19 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         }
         val scaleGw = (top / 100.0 * prod / 1000.0).coerceAtLeast(0.5)
         @Composable fun storage(label: String, name: String, load: String, color: Color) {
+            val PUMP_GW = 6.2
             val l = (series.v[load]?.let { if (s != null) it[s.coerceIn(0, n - 1)] else it.average() } ?: 0.0) / 1000.0
             val gv = avg(name) / 1000.0
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(0.34f))
+                Column(Modifier.weight(0.34f)) {
+                    Text(label, fontSize = 13.sp, color = LocalInk.current)
+                    val sub = if (name == "Batterie") cap?.battGw?.let { g -> "installiert " + Calc.fmt1(g) + " GW" + (cap?.battGwh?.let { h -> " / " + Calc.fmt1(h) + " GWh" } ?: "") }
+                        else if (name == "Pumpspeicher") {
+                            val now = if (l > 0.005) l else gv
+                            (if (l > 0.005) "lädt " else if (gv > 0.005) "gibt ab " else "aktuell ") + Calc.fmt1(now) + " von ca. " + Calc.fmt1(PUMP_GW) + " GW (" + Calc.fmt0(now / PUMP_GW * 100.0) + " %)"
+                        } else null
+                    if (sub != null) Text(sub, fontSize = 10.sp, color = LocalMuted.current, lineHeight = 12.sp)
+                }
                 Row(Modifier.weight(0.66f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Row(Modifier.weight(0.26f).height(16.dp)) {
                         Box(Modifier.weight(0.5f).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
@@ -718,7 +727,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         }
                     }
                     Text(
-                        "in " + Calc.fmt1(l) + "/out " + Calc.fmt1(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
+                        if (name == "Batterie") "Einsatz nicht veröffentlicht" else "in " + Calc.fmt1(l) + "/out " + Calc.fmt1(gv) + " GW · " + Calc.fmt1(avg(name) / prod * 100.0) + " %",
                         fontSize = 11.sp, color = LocalInk.current, modifier = Modifier.weight(0.74f).padding(start = 6.dp), maxLines = 1, softWrap = false
                     )
                 }
@@ -768,7 +777,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                     title = { Text("Unklassifiziert: " + Calc.fmt1(gw) + " GW") },
                     text = {
                         Text(
-                            if (defizit) "Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung."
+                            if (defizit) "Es fehlen " + Calc.fmt1(gw) + " GW in der Bilanz. Dieser Strom kommt aus Kohle, Gas, Speichern oder dem Ausland und lässt sich aus den vorläufigen Daten nicht trennen. Echte Werte folgen, sobald Energy-Charts sie meldet. Import/Export sind hier geplante Fahrpläne, keine Messung. Mögliche Ursachen sind außerdem Akkuspeicher (Laden und Entladen werden nicht veröffentlicht; netzdienliche Akkus ab Mittelspannung kommen zusammen auf ca. 3,6 GW), Eigenverbrauch der Industrie und Messunterschiede zwischen den Quellen."
                             else "Rechnerisch ist " + Calc.fmt1(gw) + " GW mehr Erzeugung als Verbrauch und Export da. Kohle und Gas stehen vermutlich noch auf dem alten Messwert und werden schon heruntergefahren. Echte Werte folgen, sobald Energy-Charts sie meldet.",
                             fontSize = 14.sp
                         )

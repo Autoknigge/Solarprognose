@@ -1343,7 +1343,7 @@ object Extras {
 
 
     /** Installierte Leistung in GW (Energy-Charts, monatlich). Bei Fehler grobe Richtwerte, damit die Auslastung trotzdem erscheint. */
-    class Capacity(val windGw: Double, val solarGw: Double, val estimated: Boolean, val solarBy: Map<Int, Double> = emptyMap())
+    class Capacity(val windGw: Double, val solarGw: Double, val estimated: Boolean, val solarBy: Map<Int, Double> = emptyMap(), val battGw: Double? = null, val battGwh: Double? = null)
 
     private var capCache: Pair<Long, Capacity>? = null
 
@@ -1357,6 +1357,8 @@ object Extras {
             var solar = 0.0
             var solarNet = 0.0
             var solarData: org.json.JSONArray? = null
+            var battGw: Double? = null
+            var battGwh: Double? = null
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val nm = o.optString("name").lowercase()
@@ -1365,6 +1367,8 @@ object Extras {
                 for (k in d.length() - 1 downTo 0) { if (!d.isNull(k)) { last = d.getDouble(k); break } }
                 val v = last ?: continue
                 when {
+                    nm.contains("battery") && nm.contains("power") -> battGw = v
+                    nm.contains("battery") && nm.contains("capacity") -> battGwh = v
                     nm.contains("wind") && (nm.contains("onshore") || nm.contains("offshore")) -> wind += v
                     nm.contains("solar") && (nm.contains("gross") || nm.contains("brutto")) -> { solar = v; solarData = d }
                     nm.contains("solar") && solarNet == 0.0 -> { solarNet = v; if (solarData == null) solarData = d }
@@ -1388,7 +1392,7 @@ object Extras {
                 }
             } catch (e: Exception) {
             }
-            val c = Capacity(wind, solar, false, by)
+            val c = Capacity(wind, solar, false, by, battGw, battGwh)
             capCache = System.currentTimeMillis() to c
             c
         } catch (e: Exception) {
