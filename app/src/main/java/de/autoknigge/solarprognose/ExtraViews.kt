@@ -610,7 +610,9 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             0 -> "Heute bis " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(lastT + 900).atZone(zone).hour, Instant.ofEpochSecond(lastT + 900).atZone(zone).minute)
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
         }
-        val lastKnown = series.v["Last"]?.let { la -> (if (s != null) la[s.coerceIn(0, n - 1)] else la.average()) }?.takeIf { it > 1000.0 }
+        // Last = öffentliche Last plus Einspeichern (Pumpspeicher und Akku ziehen Strom aus dem Netz); Abgabe der Speicher steckt in der Erzeugung
+        fun mixAt(key: String): Double = series.v[key]?.let { a -> if (s != null) a[s.coerceIn(0, n - 1)] else a.average() } ?: 0.0
+        val lastKnown = series.v["Last"]?.let { mixAt("Last") }?.takeIf { it > 1000.0 }?.let { it + mixAt("PumpLaden") + mixAt("BattLaden") }
         Text(head + "", fontSize = 12.sp, color = LocalMuted.current)
         lastKnown?.let { lastMw ->
             val scale = maxOf(lastMw, prod)
@@ -630,7 +632,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                         Spacer(Modifier.weight((1f - lf).coerceAtLeast(0.001f)))
                     }
                 }
-                Text("Erzeugung in % der Last von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
+                Text("Erzeugung in % der Last inkl. Speicher-Laden von zzt. " + Calc.fmt1(lastMw / 1000.0) + " GW (weißer Strich)", fontSize = 11.sp, color = LocalInk.current, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
                 Text(if (deckt) "Überschuss Erzeugung / Last: " + Calc.fmt1((prod - lastMw) / 1000.0) + " GW" else "Defizit Erzeugung / Last: " + Calc.fmt1((lastMw - prod) / 1000.0) + " GW", fontSize = 12.sp, color = if (deckt) okCol else Color(0xFFE5534B))
             }
         }
