@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -19,8 +20,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,40 +141,49 @@ fun DonateCard() {
     }
 }
 
-/** Spendenknopf in Form einer Kaffeetasse (mit Henkel, Untertasse und Dampf); der Preis steht in der Tasse. */
+/** Spendenknopf in Form einer Kaffeetasse (Henkel, Untertasse, Dampf); der Preis steht in der Tasse. */
 @Composable
 fun CoffeeCupButton(price: String, onClick: () -> Unit) {
-    Box(Modifier.size(width = 104.dp, height = 92.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width = 104.dp, height = 92.dp).clickable(onClick = onClick)) {
         Canvas(Modifier.size(width = 104.dp, height = 92.dp)) {
-            val w = size.width; val h = size.height
-            val cream = Color(0xFFF4E8D2); val brown = Color(0xFF3B2410); val coffee = Color(0xFF6B3E1E)
+            val u = size.width / 104f   // 1 Einheit = 1 dp der Vorlage
+            fun o(x: Float, y: Float) = Offset(x * u, y * u)
+            val cream = Color(0xFFF4E8D2); val shade = Color(0xFFD9C49F)
+            val orange = Color(0xFFE8A060); val coffee = Color(0xFF6B3E1E)
             // Dampf
-            for (i in 0..2) {
-                val x = w * (0.22f + 0.15f * i)
+            for (x0 in listOf(30f, 44f, 58f)) {
                 val p = Path().apply {
-                    moveTo(x, h * 0.20f)
-                    cubicTo(x - 6f, h * 0.14f, x + 6f, h * 0.08f, x, h * 0.01f)
+                    moveTo(x0 * u, 22 * u)
+                    cubicTo((x0 - 7) * u, 17 * u, (x0 + 7) * u, 11 * u, x0 * u, 3 * u)
                 }
-                drawPath(p, Color(0xFFE8A060), style = Stroke(width = 3f, cap = StrokeCap.Round))
+                drawPath(p, orange, style = Stroke(width = 2.6f * u, cap = StrokeCap.Round))
             }
+            // Untertasse
+            drawOval(Color(0xFFB86E2E), topLeft = o(6f, 78f), size = Size(86 * u, 12 * u))
+            drawOval(orange, topLeft = o(6f, 76f), size = Size(86 * u, 12 * u))
             // Henkel
-            drawArc(cream, -90f, 180f, false, topLeft = Offset(w * 0.66f, h * 0.30f), size = Size(w * 0.26f, h * 0.36f), style = Stroke(width = 9f))
-            // Tassenkörper
+            drawOval(cream, topLeft = o(66f + 3f, 32f + 3f), size = Size(22 * u, 26 * u), style = Stroke(width = 6f * u))
+            // Körper
             val body = Path().apply {
-                moveTo(w * 0.10f, h * 0.26f)
-                lineTo(w * 0.76f, h * 0.26f)
-                lineTo(w * 0.70f, h * 0.62f)
-                quadraticBezierTo(w * 0.68f, h * 0.80f, w * 0.43f, h * 0.80f)
-                quadraticBezierTo(w * 0.18f, h * 0.80f, w * 0.16f, h * 0.62f)
+                moveTo(10 * u, 26 * u); lineTo(76 * u, 26 * u)
+                cubicTo(76 * u, 50 * u, 70 * u, 74 * u, 43 * u, 76 * u)
+                cubicTo(16 * u, 74 * u, 10 * u, 50 * u, 10 * u, 26 * u)
                 close()
             }
             drawPath(body, cream)
-            // Kaffeeoberfläche
-            drawOval(coffee, topLeft = Offset(w * 0.10f, h * 0.22f), size = Size(w * 0.66f, h * 0.09f))
-            // Untertasse
-            drawOval(Color(0xFFE8A060), topLeft = Offset(w * 0.04f, h * 0.80f), size = Size(w * 0.78f, h * 0.12f))
+            val sh = Path().apply {
+                moveTo(66 * u, 28 * u); lineTo(76 * u, 26 * u)
+                cubicTo(76 * u, 50 * u, 70 * u, 74 * u, 43 * u, 76 * u)
+                cubicTo(56 * u, 74 * u, 63 * u, 56 * u, 66 * u, 28 * u)
+                close()
+            }
+            drawPath(sh, shade)
+            // Kaffee
+            drawOval(cream, topLeft = o(10f, 21f), size = Size(66 * u, 10 * u))
+            drawOval(coffee, topLeft = o(13f, 22.2f), size = Size(60 * u, 7.6f * u))
         }
-        Text(price, color = brown, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(end = 18.dp, top = 12.dp))
+        Text(price, color = Color(0xFF3B2410), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 38.dp).width(66.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
