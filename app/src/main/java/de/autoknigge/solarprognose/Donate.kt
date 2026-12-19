@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -145,13 +150,23 @@ fun DonateCard() {
         )
         list.forEachIndexed { i, pd ->
             val label = names.getOrElse(i) { "Spende" } + " · " + (pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "")
-            Box(
-                Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFCD36A), Color(0xFFE2A93C))))
-                    .clickable { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
-                contentAlignment = Alignment.Center
-            ) { Text(label, color = Color(0xFF0B3B26), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val pressed by src.collectIsPressedAsState()
+            val lift = if (pressed) 1.dp else 5.dp   // Höhe der 3D-Kante
+            Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(52.dp)) {
+                // Unterkante (Tiefe)
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(46.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF8A5A0C)))
+                // Oberfläche mit Rand und Glanz
+                Box(
+                    Modifier.align(Alignment.TopCenter).offset(y = 5.dp - lift).fillMaxWidth().height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFF0BE50), Color(0xFFD99A2B))))
+                        .border(2.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFF4C8), Color(0xFFB57A14))), RoundedCornerShape(14.dp))
+                        .clickable(interactionSource = src, indication = null) { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
+                    contentAlignment = Alignment.Center
+                ) { Text(label, color = Color(0xFF0B3B26), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            }
         }
     }
 }
