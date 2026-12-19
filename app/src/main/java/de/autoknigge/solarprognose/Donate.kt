@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.widget.Toast
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,64 +130,28 @@ fun DonateCard() {
     LaunchedEffect(Unit) { Donate.start(ctx) }
     val list = Donate.items.value
     if (list.isEmpty()) return
-    SectionCard(title = "Spende für die Kaffeekasse", bg = TileTomorrow, borderColor = Color(0xFFE8A060), mutedColor = WarmMuted) {
+    val names = listOf("Espresso", "Cappuccino", "Latte Macchiato")
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF062B1A)).padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.kaffeekasse_kopf), contentDescription = "Kaffeekasse",
+            modifier = Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+        )
         Text(
             "Die App ist kostenlos und ohne Werbung. Wenn sie dir gefällt, kannst du mir freiwillig einen Kaffee spendieren. Du bekommst dafür nichts freigeschaltet.",
-            fontSize = 12.5.sp, color = Ink, lineHeight = 17.sp
+            fontSize = 12.5.sp, color = Color(0xFFE9DDB8), lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 14.dp)
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            list.forEach { pd ->
-                CoffeeCupButton(pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "Spenden") {
-                    Donate.activityOf(ctx)?.let { Donate.buy(it, pd) }
-                }
-            }
+        list.forEachIndexed { i, pd ->
+            val label = names.getOrElse(i) { "Spende" } + " · " + (pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "")
+            Box(
+                Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFCD36A), Color(0xFFE2A93C))))
+                    .clickable { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
+                contentAlignment = Alignment.Center
+            ) { Text(label, color = Color(0xFF0B3B26), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         }
-    }
-}
-
-/** Spendenknopf in Form einer Kaffeetasse (Henkel, Untertasse, Dampf); der Preis steht in der Tasse. */
-@Composable
-fun CoffeeCupButton(price: String, onClick: () -> Unit) {
-    Box(Modifier.size(width = 104.dp, height = 92.dp).clickable(onClick = onClick)) {
-        Canvas(Modifier.size(width = 104.dp, height = 92.dp)) {
-            val u = size.width / 104f   // 1 Einheit = 1 dp der Vorlage
-            fun o(x: Float, y: Float) = Offset(x * u, y * u)
-            val cream = Color(0xFFF4E8D2); val shade = Color(0xFFD9C49F)
-            val orange = Color(0xFFE8A060); val coffee = Color(0xFF6B3E1E)
-            // Dampf
-            for (x0 in listOf(30f, 44f, 58f)) {
-                val p = Path().apply {
-                    moveTo(x0 * u, 22 * u)
-                    cubicTo((x0 - 7) * u, 17 * u, (x0 + 7) * u, 11 * u, x0 * u, 3 * u)
-                }
-                drawPath(p, orange, style = Stroke(width = 2.6f * u, cap = StrokeCap.Round))
-            }
-            // Untertasse
-            drawOval(Color(0xFFB86E2E), topLeft = o(6f, 78f), size = Size(86 * u, 12 * u))
-            drawOval(orange, topLeft = o(6f, 76f), size = Size(86 * u, 12 * u))
-            // Henkel
-            drawOval(cream, topLeft = o(66f + 3f, 32f + 3f), size = Size(22 * u, 26 * u), style = Stroke(width = 6f * u))
-            // Körper
-            val body = Path().apply {
-                moveTo(10 * u, 26 * u); lineTo(76 * u, 26 * u)
-                cubicTo(76 * u, 50 * u, 70 * u, 74 * u, 43 * u, 76 * u)
-                cubicTo(16 * u, 74 * u, 10 * u, 50 * u, 10 * u, 26 * u)
-                close()
-            }
-            drawPath(body, cream)
-            val sh = Path().apply {
-                moveTo(66 * u, 28 * u); lineTo(76 * u, 26 * u)
-                cubicTo(76 * u, 50 * u, 70 * u, 74 * u, 43 * u, 76 * u)
-                cubicTo(56 * u, 74 * u, 63 * u, 56 * u, 66 * u, 28 * u)
-                close()
-            }
-            drawPath(sh, shade)
-            // Kaffee
-            drawOval(cream, topLeft = o(10f, 21f), size = Size(66 * u, 10 * u))
-            drawOval(coffee, topLeft = o(13f, 22.2f), size = Size(60 * u, 7.6f * u))
-        }
-        Text(price, color = Color(0xFF3B2410), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 38.dp).width(66.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
