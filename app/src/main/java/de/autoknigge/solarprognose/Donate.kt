@@ -140,7 +140,7 @@ fun DonateCard() {
             modifier = Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
         )
         Text(
-            "Die App ist kostenlos und ohne Werbung. Wenn sie dir gefällt, kannst du mir freiwillig einen Kaffee spendieren. Du bekommst dafür nichts freigeschaltet.",
+            "Diese App bleibt für alle kostenlos. Damit das auch so bleibt und ich nicht einschlafe, kannst du mir einen Kaffee ausgeben. Du schaltest damit zwar keine neuen Funktionen frei, aber dafür meinen ewigen Dank.",
             fontSize = 12.5.sp, color = Color(0xFFE9DDB8), lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 14.dp)
         )
         list.forEachIndexed { i, pd ->
