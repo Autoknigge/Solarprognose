@@ -125,7 +125,7 @@ fun DonateCard() {
                 Button(
                     onClick = { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B2410), contentColor = Ink)
-                ) { Text(pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "Spenden", fontSize = 14.sp) }
+                ) { Text("☕ " + (pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "Spenden"), fontSize = 15.sp) }
             }
         }
     }
