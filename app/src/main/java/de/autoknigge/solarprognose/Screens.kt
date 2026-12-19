@@ -809,6 +809,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 vm.prices?.let { pr -> if (pr.isNotEmpty()) PriceCard(pr, nowSec) }
             }
 
+            DonateCard()
+
             Text(
                 "Quellen: Wetter- und Wolkendaten: Open-Meteo.com (CC BY 4.0). Jahreswerte: PVGIS, Europäische Kommission (JRC). " +
                     "Strommix, Last und Börsenpreise: Energy-Charts, Fraunhofer ISE, energy-charts.info (CC BY 4.0); Import/Export: ENTSO-E. " +
