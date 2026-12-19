@@ -4,7 +4,19 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -122,11 +134,48 @@ fun DonateCard() {
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             list.forEach { pd ->
-                Button(
-                    onClick = { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B2410), contentColor = Ink)
-                ) { Text("☕ " + (pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "Spenden"), fontSize = 15.sp) }
+                CoffeeCupButton(pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "Spenden") {
+                    Donate.activityOf(ctx)?.let { Donate.buy(it, pd) }
+                }
             }
         }
+    }
+}
+
+/** Spendenknopf in Form einer Kaffeetasse (mit Henkel, Untertasse und Dampf); der Preis steht in der Tasse. */
+@Composable
+fun CoffeeCupButton(price: String, onClick: () -> Unit) {
+    Box(Modifier.size(width = 104.dp, height = 92.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(width = 104.dp, height = 92.dp)) {
+            val w = size.width; val h = size.height
+            val cream = Color(0xFFF4E8D2); val brown = Color(0xFF3B2410); val coffee = Color(0xFF6B3E1E)
+            // Dampf
+            for (i in 0..2) {
+                val x = w * (0.22f + 0.15f * i)
+                val p = Path().apply {
+                    moveTo(x, h * 0.20f)
+                    cubicTo(x - 6f, h * 0.14f, x + 6f, h * 0.08f, x, h * 0.01f)
+                }
+                drawPath(p, Color(0xFFE8A060), style = Stroke(width = 3f, cap = StrokeCap.Round))
+            }
+            // Henkel
+            drawArc(cream, -90f, 180f, false, topLeft = Offset(w * 0.66f, h * 0.30f), size = Size(w * 0.26f, h * 0.36f), style = Stroke(width = 9f))
+            // Tassenkörper
+            val body = Path().apply {
+                moveTo(w * 0.10f, h * 0.26f)
+                lineTo(w * 0.76f, h * 0.26f)
+                lineTo(w * 0.70f, h * 0.62f)
+                quadraticBezierTo(w * 0.68f, h * 0.80f, w * 0.43f, h * 0.80f)
+                quadraticBezierTo(w * 0.18f, h * 0.80f, w * 0.16f, h * 0.62f)
+                close()
+            }
+            drawPath(body, cream)
+            // Kaffeeoberfläche
+            drawOval(coffee, topLeft = Offset(w * 0.10f, h * 0.22f), size = Size(w * 0.66f, h * 0.09f))
+            // Untertasse
+            drawOval(Color(0xFFE8A060), topLeft = Offset(w * 0.04f, h * 0.80f), size = Size(w * 0.78f, h * 0.12f))
+        }
+        Text(price, color = brown, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(end = 18.dp, top = 12.dp))
     }
 }
