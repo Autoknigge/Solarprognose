@@ -811,12 +811,30 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
 
             DonateCard()
 
-            Text(
-                "Quellen: Wetter- und Wolkendaten: Open-Meteo.com (CC BY 4.0). Jahreswerte: PVGIS, Europäische Kommission (JRC). " +
-                    "Strommix, Last und Börsenpreise: Energy-Charts, Fraunhofer ISE, energy-charts.info (CC BY 4.0); Import/Export: ENTSO-E. " +
-                    "Aufschläge auf den Börsenpreis: BDEW-Strompreisanalyse. Gasspeicher: GIE AGSI+. Akkuspeicher-Bestand: Energy-Charts (Marktstammdatenregister); Pumpspeicher-Leistung: Bundesnetzagentur (SMARD). Solar-Eigenverbrauch (Schätzung): Fraunhofer ISE.",
-                fontSize = 11.5.sp, color = Muted, lineHeight = 16.sp
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Quellen", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
+                listOf(
+                    "Wetter, Wolken" to "Open-Meteo.com (CC BY 4.0)",
+                    "Jahreswerte" to "PVGIS, Europäische Kommission (JRC)",
+                    "Strommix, Last, Börsenpreise" to "Energy-Charts, Fraunhofer ISE (CC BY 4.0)",
+                    "Import/Export" to "ENTSO-E",
+                    "Börsenpreis-Aufschläge" to "BDEW-Strompreisanalyse",
+                    "Gasspeicher" to "GIE AGSI+",
+                    "Akkuspeicher" to "Energy-Charts (Marktstammdatenregister)",
+                    "Pumpspeicher" to "Bundesnetzagentur (SMARD)",
+                    "Solar-Eigenverbrauch (Schätzung)" to "Fraunhofer ISE"
+                ).forEach { (k, v) ->
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                            append(k + ": ")
+                            pop()
+                            append(v)
+                        },
+                        fontSize = 11.5.sp, color = Muted, lineHeight = 15.sp
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     "Eine Idee von autoknigge.de",
