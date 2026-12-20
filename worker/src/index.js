@@ -349,7 +349,8 @@ async function ec(endpoint, url, env, ctx) {
     const up = await ecUpstream(plan.upstream);
     if (up.text) ctx.waitUntil(kvWrite(env, plan.key, up.text));
     // Fällt der Anbieter aus, lieber veraltete Daten als nichts
-    if (up.error && kv) return { text: kv.text };
+    // ... aber nur begrenzt: Live-Reihen (heutiger Tag) höchstens 3 Stunden alt, sonst Fehler melden, damit die App direkt abruft
+    if (up.error && kv && (!plan.live || Date.now() - kv.t < 3 * 3600 * 1000)) return { text: kv.text };
     return up;
   });
   return res;

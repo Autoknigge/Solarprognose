@@ -110,5 +110,6 @@ dependencies {
 
     implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("com.android.billingclient:billing:8.0.0")
+    implementation("androidx.fragment:fragment:1.8.5") // hebt die alte Fragment-Version (SDK-Hinweis in der Play Console) an
 
 }

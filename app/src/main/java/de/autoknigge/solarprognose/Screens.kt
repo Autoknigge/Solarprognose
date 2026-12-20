@@ -680,7 +680,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value, capFc.value,
                         if (mixStale) null else (Extras.netExportGw(vm.mixSeries[0]) ?: exportFc.value),
                         (if (mixStale) null else vm.mixSeries[0])?.v?.get("Wind")?.let { w -> w.lastOrNull { !it.isNaN() } }?.div(1000.0),
-                        (if (mixStale) null else Extras.lastNowGw(vm.mixSeries[0])), Extras.nightLoadGw(vm.mixSeries[11])
+                        (if (mixStale) null else Extras.lastNowGw(vm.mixSeries[0])), Extras.nightLoadGw(vm.mixSeries[11]),
+                        if (mixStale) null else vm.mixSeries[0]?.renShare
                     )
                     if (plan != null) ChargeCard(plan, selName)
                 }

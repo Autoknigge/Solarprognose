@@ -116,7 +116,7 @@ object Extras {
             (d.monthValue == 12 && (d.dayOfMonth == 25 || d.dayOfMonth == 26))
     }
 
-    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null, windNowGw: Double? = null, lastNowGw: Double? = null, nightLastGw: Double? = null): ChargePlan? {
+    fun chargePlan(days: List<ChargeDay>, prices: List<PriceHour>?, ren: List<Pair<Long, Double>>?, nowSec: Long, sw: Pair<Map<Long, Double>, Map<Long, Double>>? = null, cap: Capacity? = null, exportGw: Double? = null, windNowGw: Double? = null, lastNowGw: Double? = null, nightLastGw: Double? = null, renNowPct: Double? = null): ChargePlan? {
         // Hauptempfehlung: bestes Fenster der nächsten 24 Stunden. Nebenempfehlung: nur bei echtem Überangebot (viel Wind oder Sonne) bis 72 Stunden voraus.
         val r0 = chargePlanCore(days, prices, ren, nowSec, sw, 24, cap, windNowGw) ?: return null
         val far = chargePlanCore(days, prices, ren, nowSec, sw, 72, cap, windNowGw)
@@ -124,7 +124,8 @@ object Extras {
         // Vor 13 Uhr stehen die Preise für morgen noch nicht fest: dann gilt immer die Nacht (ab 23 Uhr ist die Netzlast am geringsten)
         val z = java.time.Instant.ofEpochSecond(nowSec).atZone(berlin)
         // Starker Stromüberschuss jetzt: Deutschland exportiert mindestens 5 GW (netto). Dann gilt "jetzt", egal ob Tag oder Nacht
-        if (exportGw != null && exportGw >= 5.0) {
+        // "Stromüberschuss" nur, wenn er wirklich aus Ökostrom kommt: Exportiert Deutschland bei laufenden Gas-/Kohlekraftwerken, ist das Marktexport und kein Überangebot
+        if (exportGw != null && exportGw >= 5.0 && renNowPct != null && renNowPct >= 50.0) {
             // Abend/Nacht senkt die Last zusätzlich: Industrie und Haushalte fahren herunter
             val nachtZusatz = if (z.hour in 19..23) " und die hereinbrechende Nacht senkt die Last zusätzlich" else if (z.hour < 6) " und die nächtliche Last ist gering" else ""
             val endTxt = r0.grid?.first?.takeIf { r0.gridGood && it.startsWith("jetzt") && it.contains("–") }?.substringAfterLast("–")?.take(2)
@@ -136,7 +137,7 @@ object Extras {
                 if (windStark) kopf + " durch Wind: Er liefert aktuell ca. " + Calc.fmt0(windNowGw!!) + " GW" + (windAnteil?.let { " (" + Calc.fmt0(it * 100) + " % der Netzlast)" } ?: "") + ", Deutschland exportiert ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
                 else kopf + ": Deutschland exportiert aktuell ca. " + Calc.fmt0(exportGw) + " GW Strom" + nachtZusatz + ", das Netz wird durch deinen Ladevorgang entlastet"
                 )
-            return ChargePlan(r0.solar, nowGrid, r0.tip, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood && !it.first.startsWith("jetzt") }, null, r0.ren, if (windStark) windNowGw else null)
+            return ChargePlan(r0.solar, nowGrid, null, true, false, r0.freeDay, false, r0.grid?.takeIf { r0.gridGood && !it.first.startsWith("jetzt") }, null, r0.ren, if (windStark) windNowGw else null)
         }
         if (z.hour >= 13) {
             // Es gibt immer eine Empfehlung: fehlt jede Prognose (oder gibt es kein brauchbares Fenster), gilt die Nacht mit der geringsten Last
@@ -858,10 +859,13 @@ object Extras {
     private var ecTokens = 2.0
     private var ecLast = System.currentTimeMillis()
 
+    /** Wird gesetzt, wenn der Zwischenspeicher des Workers veraltete Daten geliefert hat: dann direkt bei Energy-Charts abrufen. */
+    @Volatile private var ecForceDirect = false
+
     private fun ecGet(url: String): String {
         // Mit eigenem Worker: gemeinsamer Zwischenspeicher, kein Anfragelimit auf dem Handy. Fehlt die Route oder schlägt es fehl, direkt abrufen.
         val ecBase = "https://api.energy-charts.info/"
-        if (Api.hasProxy && url.startsWith(ecBase)) {
+        if (Api.hasProxy && !ecForceDirect && url.startsWith(ecBase)) {
             try {
                 return Api.get(Api.proxy + "/ec/" + url.removePrefix(ecBase), true)
             } catch (e: Exception) {
@@ -1233,12 +1237,28 @@ object Extras {
             }
             return parseMixSeries(pj, max, trade, if (trade != null && trade.isNotEmpty()) src else "")
         }
+        // Ist der jüngste Punkt älter als 3 Stunden (und es ist nach 3 Uhr), hat der Zwischenspeicher des Workers veraltete Daten geliefert
+        // (z. B. Stand kurz nach Mitternacht): dann einmal direkt bei Energy-Charts abrufen, statt mit alten Werten oder dem Vortag zu arbeiten.
+        fun isStale(x: MixSeries?): Boolean {
+            if (x == null) return true
+            val hourNow = java.time.ZonedDateTime.now(berlin).hour
+            return hourNow >= 3 && (System.currentTimeMillis() / 1000 - x.t.last()) > 3 * 3600L
+        }
+        fun fresh(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
+            var x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { null }
+            if (isStale(x) && Api.hasProxy && to == today) {
+                ecForceDirect = true
+                try { fetch(from, to, max, withTrade)?.let { x = it } } catch (e: Exception) { } finally { ecForceDirect = false }
+            }
+            return x
+        }
         var s = when (range) {
-            // Kurz nach Mitternacht hat Energy-Charts für heute noch keine (oder keine brauchbaren) Daten: dann gestern zeigen
-            0 -> (try { fetch(today, today, 96) } catch (e: Exception) { null }) ?: fetch(today.minusDays(1), today.minusDays(1), 96)
-            1 -> fetch(today.minusDays(6), today, 168)
+            // Nur kurz nach Mitternacht hat Energy-Charts für heute noch keine brauchbaren Daten: dann gestern zeigen. Sonst nie den Vortag als "aktuell" ausgeben.
+            0 -> fresh(today, today, 96)
+                ?: (if (java.time.ZonedDateTime.now(berlin).hour < 3) fetch(today.minusDays(1), today.minusDays(1), 96) else null)
+            1 -> fresh(today.minusDays(6), today, 168)
             // Nur für die Netzlast-Karte: ohne Handelsdaten, eine einzige Abfrage
-            11 -> fetch(today.minusDays(6), today, 168, withTrade = false)
+            11 -> fresh(today.minusDays(6), today, 168, withTrade = false)
             else -> fetch(today.minusDays(364), today, 183)
         }
         if (s != null) synchronized(mixCache) { mixCache[range] = System.currentTimeMillis() to s }
