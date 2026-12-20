@@ -178,6 +178,17 @@ object Extras {
         }
         fun epochAt(d: LocalDate, hour: Int): Long = d.atStartOfDay(berlin).plusHours(hour.toLong()).toEpochSecond()
 
+        // Zeitangabe für den Hinweistext passend zum Fensterbeginn: "heute Abend und in der Nacht", "heute Nacht", "morgen Abend und in der Nacht", "am Montag" ...
+        fun whenWord(startEpoch: Long, nightWin: Boolean): String {
+            val z = java.time.Instant.ofEpochSecond(startEpoch).atZone(berlin)
+            val d = z.toLocalDate()
+            val diff = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+            val wd = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[d.dayOfWeek.value - 1]
+            if (z.hour < 6) return if (diff == 0L || (diff == 1L && nowHour >= 6)) "heute Nacht" else "in der Nacht zu $wd"
+            val day = when (diff) { 0L -> "heute"; 1L -> "morgen"; 2L -> "übermorgen"; else -> "am $wd" }
+            return if (z.hour >= 18 || nightWin) "$day Abend und in der Nacht" else day
+        }
+
         // 1) eigene Anlage
         var solarRes: Pair<String, String>? = null
         for (d in days.filter { !it.date.isBefore(today) && epochAt(it.date, 0) < solarEnd }.sortedBy { it.date }) {
@@ -201,7 +212,7 @@ object Extras {
             if (epochAt(d.date, h1) <= nowSec) continue
             val from = if (d.date == today) maxOf(h0, nowHour) else h0
             val avgKw = (a..b).map { d.hours[it].power }.average() / 1000.0
-            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ((if (phaseKwh >= 25.0) "Gute Ausbeute: " else "Überschussladen möglich: ") + "Deine Anlage liefert " + label(d.date) + " in diesem Zeitraum ca. " + Calc.fmt0(phaseKwh) + " kWh (im Mittel ca. " + Calc.fmt1(avgKw) + " kW).")
+            solarRes = (startLabel(d.date, if (d.date == today && h0 <= nowHour) nowSec else epochAt(d.date, from)) + " " + fmt(from, h1) + " Uhr") to ((if (phaseKwh >= 25.0) "Gute Ausbeute: " else "Überschussladen möglich: ") + "Deine Anlage liefert " + label(d.date) + " in diesem Zeitraum ca. " + Calc.fmt0(phaseKwh) + " kWh (im Mittel ca. " + Calc.fmt1(avgKw) + " kW pro Stunde).")
             break
         }
 
@@ -336,7 +347,7 @@ object Extras {
                     return ChargePlan(solarRes, (win + " Uhr") to why, null, true, night, fw, evening, null, blockRen)
                 }
                 if (wk) {
-                    val wkTip = if (blockRen != null && blockRen < 25.0) "Wegen der Dunkelflaute (wenig Wind und Sonne) ist Strom zurzeit knapp, du kannst aber den geringeren Strombedarf " + (if (night) "in dieser Nacht" else "an diesem Tag") + " nutzen: nur so viel laden wie nötig" else null
+                    val wkTip = if (blockRen != null && blockRen < 25.0) "Wegen der Dunkelflaute (wenig Wind und Sonne) ist Strom zurzeit knapp, du kannst aber den geringeren Strombedarf " + whenWord(hrs[lo], night) + " nutzen: nur so viel laden wie nötig" else null
                     return ChargePlan(solarRes, (win + " Uhr") to (if (night) (if (fw == "Feiertag") "Feiertagsnacht" else "Wochenendnacht") + ": Industrie steht, geringe Last, das Netz wird dabei kaum belastet" else "$fw: Industrie braucht weniger Strom, das Netz wird dabei nur moderat belastet"), wkTip, false, night, fw, evening)
                 }
                 bestRen = blockRen
