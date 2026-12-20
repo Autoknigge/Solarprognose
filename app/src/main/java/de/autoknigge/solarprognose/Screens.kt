@@ -672,12 +672,15 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 }
 
                 run {
+                    // Ist die Quelle älter als 3 Stunden, dürfen die Netzdaten nicht als "jetzt" gelten (sonst steht nachmittags "Nacht"/"jetzt Überschuss" vom Vorabend)
+                    val ms0 = vm.mixSeries[0]
+                    val mixStale = ms0 != null && ms0.t.isNotEmpty() && (java.time.Instant.now().epochSecond - ms0.t.last()) > 10800L
                     val plan = Extras.chargePlan(
                         forecast.days.take(5).map { dd -> val adjK = adjDay(dd).kwh; val sc = if (dd.kwh > 0.0) adjK / dd.kwh else 1.0; Extras.ChargeDay(java.time.LocalDate.parse(dd.date), adjK, forecast.hours.subList(dd.start, minOf(dd.end, forecast.hours.size)).map { hh -> hh.copy(power = hh.power * sc) }) },
                         vm.prices, renFc.value, java.time.Instant.now().epochSecond, swFc.value, capFc.value,
-                        Extras.netExportGw(vm.mixSeries[0]) ?: exportFc.value,
-                        vm.mixSeries[0]?.v?.get("Wind")?.let { w -> w.lastOrNull { !it.isNaN() } }?.div(1000.0),
-                        Extras.lastNowGw(vm.mixSeries[0]), Extras.nightLoadGw(vm.mixSeries[11])
+                        if (mixStale) null else (Extras.netExportGw(vm.mixSeries[0]) ?: exportFc.value),
+                        (if (mixStale) null else vm.mixSeries[0])?.v?.get("Wind")?.let { w -> w.lastOrNull { !it.isNaN() } }?.div(1000.0),
+                        (if (mixStale) null else Extras.lastNowGw(vm.mixSeries[0])), Extras.nightLoadGw(vm.mixSeries[11])
                     )
                     if (plan != null) ChargeCard(plan, selName)
                 }
