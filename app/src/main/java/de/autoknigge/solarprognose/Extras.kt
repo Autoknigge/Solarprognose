@@ -872,6 +872,7 @@ object Extras {
 
     /** Wird gesetzt, wenn der Zwischenspeicher des Workers veraltete Daten geliefert hat: dann direkt bei Energy-Charts abrufen. */
     @Volatile private var ecForceDirect = false
+    @Volatile private var proxyErr = ""
 
     private fun ecGet(url: String): String {
         // Mit eigenem Worker: gemeinsamer Zwischenspeicher, kein Anfragelimit auf dem Handy. Fehlt die Route oder schlägt es fehl, direkt abrufen.
@@ -880,9 +881,12 @@ object Extras {
             try {
                 return Api.get(Api.proxy + "/ec/" + url.removePrefix(ecBase), true)
             } catch (e: Exception) {
+                proxyErr = (e.message ?: e.javaClass.simpleName).take(70)
             }
         }
-        return ecGetDirect(url)
+        return try { ecGetDirect(url) } catch (e: Exception) {
+            throw java.io.IOException((if (proxyErr.isNotEmpty()) "Worker: $proxyErr; direkt: " else "") + (e.message ?: e.javaClass.simpleName), e)
+        }
     }
 
     private fun ecGetDirect(url: String): String {
@@ -976,7 +980,7 @@ object Extras {
     private fun fetchSolarWind(): Pair<Map<Long, Double>, Map<Long, Double>>? {
         return try {
             val d0 = java.time.LocalDate.now(berlin)
-            val pkg = forecastPackage(listOf(d0, d0)) ?: run { swErr = "Abruf fehlgeschlagen"; return null }
+            val pkg = forecastPackage(listOf(d0, d0)) ?: run { swErr = "Abruf fehlgeschlagen (Worker: " + pkgErr + ")"; return null }
             fun hourly(vararg keys: String): Map<Long, Double> {
                 val sum = HashMap<Long, DoubleArray>()
                 for (k in keys) pkg[k]?.forEach { (t, v) -> val a = sum.getOrPut(t / 3600L * 3600L) { DoubleArray(2) }; a[0] += v; a[1] += 1.0 }
@@ -1043,7 +1047,7 @@ object Extras {
 
     /** Prognosepaket (Solar, Wind Land/See, Last) in einem Abruf über den Worker, auf gemeinsamem Zeitraster; null ohne Worker oder bei Fehler. */
     private fun forecastPackage(days: List<LocalDate>): Map<String, java.util.TreeMap<Long, Double>>? {
-        if (!Api.hasProxy) return null
+        if (!Api.hasProxy) { pkgErr = "kein Worker"; return null }
         return try {
             val o = JSONObject(Api.get(Api.proxy + "/fcnow?start=" + days.first() + "&end=" + days.last(), true))
             val t = o.getJSONArray("t")
@@ -1057,9 +1061,11 @@ object Extras {
             }
             out
         } catch (ex: Exception) {
+            pkgErr = (ex.message ?: ex.javaClass.simpleName).take(70)
             null
         }
     }
+    @Volatile private var pkgErr = ""
 
     /** ENTSO-E über den Worker (ein Abruf, vorab gesammelt): Stunde (Sekunden) -> [Import, Export] in MW, als (Fahrplan, gemessen); null ohne Worker/Token. */
     private fun xbData(): Pair<java.util.TreeMap<Long, DoubleArray>?, java.util.TreeMap<Long, DoubleArray>?>? {
