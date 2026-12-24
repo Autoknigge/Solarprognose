@@ -872,6 +872,7 @@ object Extras {
 
     /** Wird gesetzt, wenn der Zwischenspeicher des Workers veraltete Daten geliefert hat: dann direkt bei Energy-Charts abrufen. */
     @Volatile private var ecForceDirect = false
+    @Volatile private var lastDirectTry = 0L
     @Volatile private var proxyErr = ""
 
     private fun ecGet(url: String): String {
@@ -1254,16 +1255,18 @@ object Extras {
             }
             return parseMixSeries(pj, max, trade, if (trade != null && trade.isNotEmpty()) src else "")
         }
-        // Ist der jüngste Punkt älter als 3 Stunden (und es ist nach 3 Uhr), hat der Zwischenspeicher des Workers veraltete Daten geliefert
+        // Ist der jüngste Punkt älter als 6 Stunden (und es ist nach 3 Uhr), hat der Zwischenspeicher des Workers veraltete Daten geliefert
         // (z. B. Stand kurz nach Mitternacht): dann einmal direkt bei Energy-Charts abrufen, statt mit alten Werten oder dem Vortag zu arbeiten.
         fun isStale(x: MixSeries?): Boolean {
             if (x == null) return true
             val hourNow = java.time.ZonedDateTime.now(berlin).hour
-            return hourNow >= 3 && (System.currentTimeMillis() / 1000 - x.t.last()) > 3 * 3600L
+            return hourNow >= 3 && (System.currentTimeMillis() / 1000 - x.t.last()) > 6 * 3600L
         }
         fun fresh(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
             var x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { null }
-            if (isStale(x) && Api.hasProxy && to == today) {
+            // Direkter Zweitabruf höchstens alle 15 Minuten (Energy-Charts begrenzt die Anfragen, sonst wartet die Anzeige lange auf "Lade Daten ...")
+            if (isStale(x) && Api.hasProxy && to == today && System.currentTimeMillis() - lastDirectTry > 15 * 60 * 1000L) {
+                lastDirectTry = System.currentTimeMillis()
                 ecForceDirect = true
                 try { fetch(from, to, max, withTrade)?.let { x = it } } catch (e: Exception) { } finally { ecForceDirect = false }
             }
