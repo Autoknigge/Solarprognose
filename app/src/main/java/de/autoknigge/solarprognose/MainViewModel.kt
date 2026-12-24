@@ -165,6 +165,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadMixRange(r: Int) {
         mixFailed = mixFailed - r
+        // Zeitwächter: Dauert der Abruf länger als 25 Sekunden (Quelle überlastet oder ausgefallen), "Daten gerade nicht erreichbar" statt endlos "Lade Daten ..."
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(25_000)
+            if (mixSeries[r] == null) mixFailed = mixFailed + r
+        }
         viewModelScope.launch {
             try {
                 val s = Extras.loadMixSeries(r)
