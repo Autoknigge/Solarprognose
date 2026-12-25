@@ -873,6 +873,8 @@ object Extras {
     /** Wird gesetzt, wenn der Zwischenspeicher des Workers veraltete Daten geliefert hat: dann direkt bei Energy-Charts abrufen. */
     @Volatile private var ecForceDirect = false
     @Volatile private var lastDirectTry = 0L
+    /** Letzter Fehler beim Laden von Strommix/Netzlast (für die Anzeige, wenn nichts kommt). */
+    @Volatile var mixErr = ""
     @Volatile private var proxyErr = ""
 
     private fun ecGet(url: String): String {
@@ -1263,7 +1265,7 @@ object Extras {
             return hourNow >= 3 && (System.currentTimeMillis() / 1000 - x.t.last()) > 6 * 3600L
         }
         fun fresh(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
-            var x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { null }
+            var x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { mixErr = (e.message ?: e.javaClass.simpleName).take(90); null }
             // Direkter Zweitabruf höchstens alle 15 Minuten (Energy-Charts begrenzt die Anfragen, sonst wartet die Anzeige lange auf "Lade Daten ...")
             if (isStale(x) && Api.hasProxy && to == today && System.currentTimeMillis() - lastDirectTry > 15 * 60 * 1000L) {
                 lastDirectTry = System.currentTimeMillis()

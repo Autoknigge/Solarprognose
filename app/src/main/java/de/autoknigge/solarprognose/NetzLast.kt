@@ -50,7 +50,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
         brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913))
     ) {
         if (series == null || series.t.size < 6) {
-            if (failed) Text("Daten gerade nicht erreichbar. Zum Wiederholen hier tippen.", fontSize = 13.sp, color = LocalMuted.current,
+            if (failed) Text("Daten gerade nicht erreichbar. Zum Wiederholen hier tippen." + (if (Extras.mixErr.isNotEmpty()) " (" + Extras.mixErr + ")" else ""), fontSize = 13.sp, color = LocalMuted.current,
                 modifier = Modifier.clickable { onRetry() })
             else Text("Lade die letzten 7 Tage … (beim ersten Mal bis zu einer halben Minute)", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard

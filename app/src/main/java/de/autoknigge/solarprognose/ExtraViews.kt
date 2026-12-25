@@ -603,7 +603,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             }
         }
         if (series == null) {
-            Text(if (failed) "Daten gerade nicht erreichbar." else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
+            Text(if (failed) "Daten gerade nicht erreichbar." + (if (Extras.mixErr.isNotEmpty()) " (" + Extras.mixErr + ")" else "") else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard
         }
         val n = series.t.size
