@@ -854,8 +854,17 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
 
             DonateCard()
 
+            var srcOpen by remember { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Quellen", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { srcOpen = !srcOpen }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Quellen", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (srcOpen) "Zuklappen ▴" else "Aufklappen ▾", fontSize = 12.sp, color = Gold, fontWeight = FontWeight.SemiBold)
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = srcOpen) {
+                  Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 listOf(
                     "Wetter, Wolken" to "Open-Meteo.com (CC BY 4.0)",
                     "Jahreswerte" to "PVGIS, Europäische Kommission (JRC)",
@@ -876,6 +885,8 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         },
                         fontSize = 11.5.sp, color = Muted, lineHeight = 15.sp
                     )
+                }
+                  }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
