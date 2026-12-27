@@ -1333,8 +1333,45 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     area.lineTo(w, base)
                     area.lineTo(0f, base)
                     area.close()
-                    drawPath(area, Color(0xE69AD8FF))
-                    drawPath(line, Color(0xFF3FA9F5), style = Stroke(width = 1.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    // Farbe nach Regenstärke: wenig = hellblau, viel = dunkelblau (Höhe im Feld = mm/h)
+                    fun fr(v: Double) = (1.0 - v / rainTop).toFloat().coerceIn(0f, 1f)
+                    val rainStops = listOf(
+                        fr(8.0) to Color(0xFF0B2A7A), fr(4.0) to Color(0xFF123F9E), fr(2.0) to Color(0xFF2468CC),
+                        fr(0.7) to Color(0xFF5AA6EE), fr(0.0) to Color(0xFFBFE4FF)
+                    ).sortedBy { it.first }.let { l -> l.filterIndexed { i, x -> i == 0 || x.first > l[i - 1].first } }
+                    val rainBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colorStops = (if (rainStops.first().first > 0f) listOf(0f to rainStops.first().second) else emptyList<Pair<Float, Color>>()).plus(rainStops).toTypedArray(),
+                        startY = r0, endY = base
+                    )
+                    drawPath(area, rainBrush)
+                    drawPath(line, Color(0xFFEAF6FF), style = Stroke(width = 1.4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+
+                    // Wetter-Symbole: Schnee (Regen bei bis 0,5 °C), Starkregen (ab 4 mm/h), Sturm (ab Windstärke 8)
+                    run {
+                        val ip = android.graphics.Paint().apply { isAntiAlias = true; textSize = 15.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER }
+                        fun runs(pred: (Int) -> Boolean): List<Float> {
+                            val out = ArrayList<Float>(); var i = 0
+                            while (i < n) {
+                                if (pred(i)) { var j = i; while (j + 1 < n && pred(j + 1)) j++; out.add((i + j + 1) / 2f); i = j + 1 } else i++
+                            }
+                            return out
+                        }
+                        fun rainAt(i: Int) = d.rain[i].let { if (it.isNaN()) 0.0 else it }
+                        val snow = runs { rainAt(it) > 0.1 && !tempArr[it].isNaN() && tempArr[it] <= 0.5 }
+                        val heavy = runs { rainAt(it) >= 4.0 && !(!tempArr[it].isNaN() && tempArr[it] <= 0.5) }
+                        val storm = runs { !windArr[it].isNaN() && windArr[it] >= 8.0 }
+                        val iy = r0 + 20.dp.toPx()
+                        fun badge(sym: String, cx: Float, yy: Float) {
+                            val bw = 24.dp.toPx()
+                            val tl0 = Offset(cx * cw - bw / 2, yy - 17.dp.toPx())
+                            drawRoundRect(Color(0xE6140F04), tl0, Size(bw, 24.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+                            drawRoundRect(Color(0xFFE6C464), tl0, Size(bw, 24.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+                            nc.drawText(sym, cx * cw, yy, ip)
+                        }
+                        snow.forEach { badge("❄️", it, iy) }
+                        heavy.forEach { badge("🌧️", it, iy) }
+                        storm.forEach { badge("💨", it, iy + 30.dp.toPx()) }
+                    }
 
                     // Temperaturkurve (geglättet) über dem Regenfeld
                     val tv = tempArr.filter { !it.isNaN() }
@@ -1497,7 +1534,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 fontSize = 12.sp, color = LocalInk.current
             )
         } else {
-            Text("Nach links wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hintergrund: Tag (gelb/orange) und Nacht (schwarz). Hellblau: Regen, helle Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
+            Text("Nach links wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hintergrund: Tag (gelb/orange) und Nacht (schwarz). Regen: hellblau = wenig, dunkelblau = viel; ❄️ Schnee, 🌧️ Starkregen, 💨 Sturm; helle Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wolken klar", fontSize = 11.sp, color = LocalMuted.current)
