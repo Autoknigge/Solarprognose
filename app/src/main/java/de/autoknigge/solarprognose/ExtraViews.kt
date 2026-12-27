@@ -1289,8 +1289,26 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     }
 
                     // Niederschlag-Feld mit Tag/Nacht-Bändern
-                    drawRect(panel, Offset(0f, r0), Size(w, rh))
-                    for ((s0, s1) in bands) drawRect(dayBand, Offset(s0 * cw, r0), Size((s1 - s0) * cw, rh))
+                    // Tageslicht-Verlauf: Nacht schwarz, zum Sonnenaufgang grau, orange, mittags gelb, abends wieder zurück
+                    fun skyAt(x: Float): Color {
+                        var f = 0f
+                        for ((s0, s1) in bands) {
+                            val a0 = s0 - 1.2f; val a1 = s1 + 1.2f
+                            if (x in a0..a1) f = maxOf(f, Math.sin(Math.PI * (x - a0) / (a1 - a0)).toFloat())
+                        }
+                        val stops = listOf(0f to Color(0xFF07070A), 0.2f to Color(0xFF3A3A3E), 0.45f to Color(0xFF9A4A10), 0.75f to Color(0xFFD9791A), 1f to Color(0xFFF2B53A))
+                        for (k in 1 until stops.size) if (f <= stops[k].first) {
+                            val (f0, c0) = stops[k - 1]; val (f1, c1) = stops[k]
+                            return androidx.compose.ui.graphics.lerp(c0, c1, (f - f0) / (f1 - f0))
+                        }
+                        return stops.last().second
+                    }
+                    val sl = 0.25f
+                    var sx = 0f
+                    while (sx < n) {
+                        drawRect(skyAt(sx + sl / 2), Offset(sx * cw, r0), Size(sl * cw + 1f, rh))
+                        sx += sl
+                    }
                     var gv = 0.0
                     while (gv <= rainTop + 0.001) {
                         val y = r0 + rh - (gv / rainTop * rh).toFloat()
@@ -1336,7 +1354,8 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                             val mx = (tp[i - 1].x + tp[i].x) / 2f
                             tl.cubicTo(mx, tp[i - 1].y, mx, tp[i].y, tp[i].x, tp[i].y)
                         }
-                        drawPath(tl, Color(0xFFFFB347), style = Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawPath(tl, Color(0xCC000000), style = Stroke(width = 4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawPath(tl, Color(0xFFFFF1CC), style = Stroke(width = 2.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                         val tPaint = paint(0xFFFFC24A.toInt(), 12f, true)
                         fun tLabel(txt: String, x0: Float, y: Float) {
                             val x = x0.coerceIn(20.dp.toPx(), w - 20.dp.toPx())
@@ -1478,7 +1497,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 fontSize = 12.sp, color = LocalInk.current
             )
         } else {
-            Text("Nach links wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hellere Fläche: Tag. Hellblau: Regen, orange Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
+            Text("Nach links wischen für die kommenden Tage, antippen für Einzelwerte. Rot gestrichelt: jetzt. Hintergrund: Tag (gelb/orange) und Nacht (schwarz). Hellblau: Regen, helle Linie: Temperatur (°C, Tageshoch/-tief beschriftet).", fontSize = 12.sp, color = LocalMuted.current)
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wolken klar", fontSize = 11.sp, color = LocalMuted.current)
