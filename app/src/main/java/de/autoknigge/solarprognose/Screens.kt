@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -291,9 +292,24 @@ private fun dayInfo(d: Day): String =
 /** Zeitraum der Stundendiagramme: -2 = zwei Tage zurück bis heute, sonst Tage ab heute. */
 @Composable
 private fun RangeChips(range: Int, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(-2 to "-2 Tage", 1 to "1 Tag", 3 to "3 Tage", 7 to "7 Tage").forEach { (v, l) ->
-            FilterChip(selected = range == v, onClick = { onSelect(v) }, label = { Text(l, color = if (range == v) Ink else LocalInk.current) })
+            val sel = range == v
+            val shape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier.weight(1f).height(42.dp)
+                    .shadow(if (sel) 6.dp else 3.dp, shape)
+                    .clip(shape)
+                    .background(
+                        if (sel) Brush.verticalGradient(listOf(Color(0xFFFFF3BD), Color(0xFFF2C44E), Color(0xFFC98A1E)))
+                        else Brush.verticalGradient(listOf(Color(0xFF4A3A22), Color(0xFF2A1B08)))
+                    )
+                    .border(1.5.dp, Brush.verticalGradient(listOf(Color(0xFFFFF3BD), Color(0xFFD9A93A), Color(0xFF6A4A18))), shape)
+                    .clickable { onSelect(v) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(l, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Color(0xFF2A1B08) else Color(0xFFF8E7A4))
+            }
         }
     }
 }
@@ -750,7 +766,9 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 }
                 SectionCard(
                     title = "Leistung pro Stunde (Watt)",
-                    bg = TileToday,
+                    tile3d = true, bevel = true,
+                    // gleiche Farbe je Zeitraum wie bei "Bewölkung und Temperatur"
+                    bg = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
                     borderColor = Color(0xFFF08A70),
                                     mutedColor = WarmMuted,
                 ) {
@@ -772,7 +790,13 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         muted = WarmMuted,
                         grid = Color(0x33FFFFFF),
                         axis = Color(0x66FFFFFF),
-                        lineColor = Color.Black
+                        lineColor = Color.Black,
+                        face = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
+                        sunOf = { dt ->
+                            Calc.sunTimes(plant.lat, plant.lon, forecast?.timezone ?: "Europe/Berlin", java.time.LocalDate.parse(dt))?.let { (a, b) ->
+                                (a.substring(0, 2).toInt() + a.substring(3, 5).toInt() / 60f) to (b.substring(0, 2).toInt() + b.substring(3, 5).toInt() / 60f)
+                            }
+                        }
                     )
                     Text("Tippe oder wische ins Diagramm für Details.", fontSize = 11.5.sp, color = WarmMuted)
                 }

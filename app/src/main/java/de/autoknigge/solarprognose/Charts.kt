@@ -79,7 +79,11 @@ fun HourlyChart(
     muted: Color = Muted,
     grid: Color = GridColor,
     axis: Color = AxisColor,
-    lineColor: Color = Color(0xFFFFF3C4)
+    lineColor: Color = Color(0xFFFFF3C4),
+    /** Kachelfarbe: dann Tag/Nacht-Hintergrund in ihrem Farbton, Goldlinie und Spitzenplakette. */
+    face: Color? = null,
+    /** Datum (yyyy-MM-dd) -> Sonnenaufgang und -untergang in Stunden. */
+    sunOf: ((String) -> Pair<Float, Float>?)? = null
 ) {
     val density = LocalDensity.current
     val paints = remember(density, ink, muted) { ChartPaints(with(density) { 11.sp.toPx() }, with(density) { 12.sp.toPx() }, ink, muted) }
@@ -123,6 +127,29 @@ fun HourlyChart(
 
         fun xOf(c: Double): Float = ml + (c / n * iw).toFloat()
         fun yOf(v: Double): Float = mt + ih - (v / top * ih).toFloat()
+
+        // Tag/Nacht-Hintergrund im Farbton der Kachel: nachts dunkler, zum Mittag heller
+        if (face != null && sunOf != null) {
+            val night = androidx.compose.ui.graphics.lerp(face, Color.Black, 0.55f)
+            val dayC = androidx.compose.ui.graphics.lerp(face, Color.White, 0.14f)
+            val sunCache = HashMap<String, Pair<Float, Float>?>()
+            val stepC = 0.25f
+            var c = 0f
+            while (c < n) {
+                val k = minOf(c.toInt() + 1, f.hours.size - 1)
+                val hr = f.hours[k]
+                val sun = sunCache.getOrPut(hr.date) { sunOf(hr.date) }
+                val tod = hr.hour + (c - c.toInt())
+                var lf = 0f
+                if (sun != null) {
+                    val a0 = sun.first - 1f; val a1 = sun.second + 1f
+                    if (tod in a0..a1) lf = Math.sin(Math.PI * (tod - a0) / (a1 - a0)).toFloat()
+                }
+                val t = (lf * 2.2f).coerceIn(0f, 1f)
+                drawRect(androidx.compose.ui.graphics.lerp(night, dayC, t), Offset(xOf(c.toDouble()), mt), androidx.compose.ui.geometry.Size(stepC / n * iw + 1f, ih))
+                c += stepC
+            }
+        }
 
         // Raster und Beschriftung der Leistungsachse
         var v = 0.0
@@ -185,11 +212,32 @@ fun HourlyChart(
         drawPath(
             area,
             brush = Brush.verticalGradient(
-                colors = listOf(Gold.copy(alpha = 0.55f), Gold.copy(alpha = 0.04f)),
+                colors = if (face != null) listOf(Color(0xFFFFD36A).copy(alpha = 0.85f), Color(0xFFE5822A).copy(alpha = 0.55f), Color(0xFF7A1E0C).copy(alpha = 0.35f))
+                else listOf(Gold.copy(alpha = 0.55f), Gold.copy(alpha = 0.04f)),
                 startY = mt,
                 endY = base
             )
         )
+        if (face != null) {
+            drawPath(line, color = Color(0xCC000000), style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(line, color = Color(0xFFFFE08A), style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // Spitzenwert als Plakette
+            var pi = 1
+            for (i in 1 until n) if (f.hours[i].power > f.hours[pi].power) pi = i
+            val pk = f.hours[pi].power
+            if (pk > 0.0) {
+                val txt = Calc.fmt1(pk / 1000.0) + " kW"
+                val tp = Paint().apply { isAntiAlias = true; color = 0xFFFFE9A0.toInt(); textSize = 12.sp.toPx(); textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+                val tw = tp.measureText(txt)
+                val cx = xOf(pi - 0.5).coerceIn(ml + tw / 2 + 8.dp.toPx(), w - mr - tw / 2 - 8.dp.toPx())
+                val cy = maxOf(yOf(pk) - 14.dp.toPx(), mt + 12.dp.toPx())
+                val tl0 = Offset(cx - tw / 2 - 7.dp.toPx(), cy - 14.dp.toPx())
+                val sz = androidx.compose.ui.geometry.Size(tw + 14.dp.toPx(), 22.dp.toPx())
+                drawRoundRect(Color(0xE6140F04), tl0, sz, androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+                drawRoundRect(Color(0xFFE6C464), tl0, sz, androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+                nativeCanvas.drawText(txt, cx, cy + 2.dp.toPx(), tp)
+            }
+        } else
         drawPath(line, color = lineColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
         // Jetzt-Markierung
@@ -203,6 +251,7 @@ fun HourlyChart(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f))
             )
             nativeCanvas.drawText("jetzt", x, mt - 2.dp.toPx(), paints.now)
+            if (face != null) { drawCircle(Color(0xFF140F04), 5.dp.toPx(), Offset(x, mt)); drawCircle(Color(0xFFFFD36A), 3.5.dp.toPx(), Offset(x, mt)) }
         }
 
         // Auswahl
