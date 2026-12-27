@@ -928,15 +928,15 @@ fun GridNowCard(m: MixSeries) {
     val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
     SectionCard(
         title = "Strombedarf jetzt: Anteil Solar und Erneuerbare",
-        tile3d = true, bg = Color(0xFFE27602), borderColor = Color(0xFFFFB27A), inkColor = Color.Black, mutedColor = Color.Black
+        tile3d = true, bg = Color(0xFF24704F), borderColor = Color(0xFFE6C464), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFD4E3D2)
     ) {
         Text(
             "Deutschland, Stand " + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""),
             fontSize = 12.sp, color = LocalMuted.current
         )
         listOf(
-            Triple("Solarstrom (Anteil am Verbrauch)", solar, Color(0xFFE3B341)),
-            Triple("Erneuerbare gesamt (Anteil am Verbrauch)", ren, Color(0xFF4FB477))
+            Triple("Solarstrom (Anteil am Verbrauch)", solar, Color(0xFFF5C84A)),
+            Triple("Erneuerbare gesamt (Anteil am Verbrauch)", ren, Color(0xFF8BE3A8))
         ).forEach { (label, pct, col) ->
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
@@ -944,11 +944,22 @@ fun GridNowCard(m: MixSeries) {
                     Text(Calc.fmt1(pct), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = col)
                     Text(" %", fontSize = 13.sp, color = LocalMuted.current, modifier = Modifier.padding(bottom = 4.dp))
                 }
-                Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x55000000))) {
-                    Box(Modifier.fillMaxWidth(fraction = (pct / 100.0).toFloat().coerceIn(0.01f, 1f)).height(10.dp).background(col))
+                // Messbalken im 3D-Stil: dunkle Rinne mit Goldrand, Füllung mit Verlauf und Glanz
+                val gold = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFF3BD), Color(0xFF8A6418)))
+                Box(
+                    Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xCC06150E))
+                        .border(1.5.dp, gold, RoundedCornerShape(9.dp)).padding(2.dp)
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(fraction = (pct / 100.0).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(7.dp))
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(col, Color.White, 0.35f), col, androidx.compose.ui.graphics.lerp(col, Color.Black, 0.35f))))
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(5.dp).padding(horizontal = 4.dp).padding(top = 1.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x55FFFFFF)))
+                    }
                 }
             }
         }
+        if (ren > 100.0) Text("Über 100 %: Es wird mehr erneuerbarer Strom erzeugt als gerade verbraucht wird.", fontSize = 11.sp, color = LocalInk.current, lineHeight = 15.sp)
         Text(
             "Anteil an der aktuellen Last (Stromverbrauch) in Deutschland.",
             fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp
