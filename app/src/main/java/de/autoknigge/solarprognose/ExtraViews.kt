@@ -939,12 +939,9 @@ fun GridNowCard(m: MixSeries) {
     val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
     SectionCard(
         title = "Anteil am Strombedarf",
+        trailing = { Text(String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""), fontSize = 12.sp, color = Color(0xFFD4E3D2)) },
         tile3d = true, bg = Color(0xFF24704F), borderColor = Color(0xFFE6C464), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFD4E3D2)
     ) {
-        Text(
-            "Stand " + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""),
-            fontSize = 12.sp, color = LocalMuted.current
-        )
         listOf(
             Triple("Solarstrom", solar, Color(0xFFF5C84A)),
             Triple("Windstrom", wind, Color(0xFF6FA8FF)),
@@ -1154,7 +1151,7 @@ private fun profileCloudAt(d: ProfileData, i: Int, hm: Double): Double {
 fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temps: Map<String, Double> = emptyMap(), winds: Map<String, Double> = emptyMap()) {
     SectionCard(
         title = "Niederschlag, Temperatur, Wolken und Wind",
-        tile3d = true, bg = Color(0xFFDC6601), borderColor = Color(0xFFF7C46A), inkColor = Color.White, mutedColor = Color(0xFFFFE9D6)
+        tile3d = true, bg = Color(0xFF1C5A84), borderColor = Color(0xFF9CC6E8), inkColor = Color.White, mutedColor = Color(0xFFD6E6F5)
     ) {
         if (d == null || d.time.isEmpty()) {
             Text(if (failed) "Daten gerade nicht erreichbar." else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
@@ -1186,9 +1183,9 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
         }
         val rainStep = if (rainTop <= 5.0) 1.0 else 5.0
         val rainTotal = d.rain.filter { !it.isNaN() }.sum()
-        val panel = Color(0xFFC98414)
-        val dayBand = Color(0xFFF7C46A)
-        val ink = 0xFF2A1800.toInt()
+        val panel = Color(0xFF0B2236)
+        val dayBand = Color(0xFF1B4668)
+        val ink = 0xFFEAF2FA.toInt()
         val lo = Color(0xFF3E77B6)
         val hi = Color(0xFF000000)
         val tempArr = remember(d, temps) { DoubleArray(n) { i -> temps[d.time[i].substring(0, 13)] ?: Double.NaN } }
@@ -1232,8 +1229,8 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
         }) {
             // feste Achsen links, mit gedrehtem Titel
             Canvas(Modifier.size(width = 44.dp, height = totalH)) {
-                val white = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF2A1800.toInt(); textSize = 12.sp.toPx(); textAlign = android.graphics.Paint.Align.RIGHT }
-                val title = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFF2A1800.toInt(); textSize = 12.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER }
+                val white = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFEAF2FA.toInt(); textSize = 12.sp.toPx(); textAlign = android.graphics.Paint.Align.RIGHT }
+                val title = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFEAF2FA.toInt(); textSize = 12.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER }
                 val nc = drawContext.canvas.nativeCanvas
                 val r0 = hdrH.toPx()
                 val rh = rainH.toPx()
@@ -1285,7 +1282,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                         val a = d.time.indexOfFirst { it.startsWith(dt) }
                         val b = d.time.indexOfLast { it.startsWith(dt) } + 1
                         val cx = (a + b) / 2f * cw
-                        val col = if (dt == todayStr) 0xFF7A0010.toInt() else ink
+                        val col = if (dt == todayStr) 0xFFFFD75F.toInt() else ink
                         val dn = java.time.LocalDate.parse(dt).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMAN)
                         nc.drawText(dn, cx, 18.dp.toPx(), paint(col, 15f))
                         nc.drawText(Calc.dm(dt).trimEnd('.'), cx, 36.dp.toPx(), paint(col, 15f))
@@ -1339,13 +1336,13 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                             val mx = (tp[i - 1].x + tp[i].x) / 2f
                             tl.cubicTo(mx, tp[i - 1].y, mx, tp[i].y, tp[i].x, tp[i].y)
                         }
-                        drawPath(tl, Color(0xFFC8102E), style = Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                        val tPaint = paint(0xFFC8102E.toInt(), 12f, true)
+                        drawPath(tl, Color(0xFFFFB347), style = Stroke(width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        val tPaint = paint(0xFFFFC24A.toInt(), 12f, true)
                         fun tLabel(txt: String, x0: Float, y: Float) {
                             val x = x0.coerceIn(14.dp.toPx(), w - 14.dp.toPx())
                             tPaint.style = android.graphics.Paint.Style.STROKE; tPaint.strokeWidth = 3.dp.toPx(); tPaint.strokeJoin = android.graphics.Paint.Join.ROUND; tPaint.color = 0xEEFFFFFF.toInt()
                             nc.drawText(txt, x, y, tPaint)
-                            tPaint.style = android.graphics.Paint.Style.FILL; tPaint.color = 0xFFC8102E.toInt()
+                            tPaint.style = android.graphics.Paint.Style.FILL; tPaint.color = 0xFFFFC24A.toInt()
                             nc.drawText(txt, x, y, tPaint)
                         }
                         for (dt in dates) {
@@ -1387,18 +1384,18 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
 
                     // Achsen: Stundenmarken unter beiden Feldern, Tagesgrenzen
                     for ((axisY, top) in listOf(base to r0, (h0 + hh) to h0)) {
-                        drawLine(Color(0xFF2A1800), Offset(0f, axisY), Offset(w, axisY), strokeWidth = 1.dp.toPx())
+                        drawLine(Color(0xFFEAF2FA), Offset(0f, axisY), Offset(w, axisY), strokeWidth = 1.dp.toPx())
                         for (i in 0 until n) {
                             val hr = d.time[i].substring(11, 13).toInt()
                             if (hr % 3 == 0) {
                                 val x = i * cw
-                                drawLine(Color(0xFF2A1800), Offset(x, axisY), Offset(x, axisY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
+                                drawLine(Color(0xFFEAF2FA), Offset(x, axisY), Offset(x, axisY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
                                 val lab = when (hr) { 6 -> "06"; 12 -> "12"; 18 -> "18"; 0 -> Calc.weekday(d.time[i].substring(0, 10)); else -> null }
                                 if (lab != null) nc.drawText(lab, x, axisY + 19.dp.toPx(), tick)
                             }
                         }
                         for (i in 1 until n) {
-                            if (d.time[i].substring(11, 13) == "00") drawLine(Color(0x88000000), Offset(i * cw, top), Offset(i * cw, axisY), strokeWidth = 1.dp.toPx())
+                            if (d.time[i].substring(11, 13) == "00") drawLine(Color(0x66FFFFFF), Offset(i * cw, top), Offset(i * cw, axisY), strokeWidth = 1.dp.toPx())
                         }
                     }
                     // Jetzt und Auswahl über beide Felder
@@ -1410,8 +1407,8 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                     }
                     sel?.let { s ->
                         val x = (s + 0.5f) * cw
-                        drawLine(Color(0xFF1B6BFF), Offset(x, r0), Offset(x, base), strokeWidth = 2.dp.toPx())
-                        drawLine(Color(0xFF1B6BFF), Offset(x, h0), Offset(x, h0 + hh), strokeWidth = 2.dp.toPx())
+                        drawLine(Color.White, Offset(x, r0), Offset(x, base), strokeWidth = 2.dp.toPx())
+                        drawLine(Color.White, Offset(x, h0), Offset(x, h0 + hh), strokeWidth = 2.dp.toPx())
                     }
                 }
             }
@@ -1439,12 +1436,12 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 nc.restore()
             }
             if (tvAll.size > 3) Canvas(Modifier.fillMaxSize()) {
-                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFC8102E.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
+                val tp = android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFFFC24A.toInt(); textSize = 11.sp.toPx(); textAlign = android.graphics.Paint.Align.LEFT; isFakeBoldText = true }
                 val nc = drawContext.canvas.nativeCanvas
                 fun tempText(txt: String, x: Float, y: Float) {
-                    tp.style = android.graphics.Paint.Style.STROKE; tp.strokeWidth = 3.dp.toPx(); tp.strokeJoin = android.graphics.Paint.Join.ROUND; tp.color = 0xEEFFFFFF.toInt()
+                    tp.style = android.graphics.Paint.Style.STROKE; tp.strokeWidth = 3.dp.toPx(); tp.strokeJoin = android.graphics.Paint.Join.ROUND; tp.color = 0xCC000000.toInt()
                     nc.drawText(txt, x, y, tp)
-                    tp.style = android.graphics.Paint.Style.FILL; tp.color = 0xFFC8102E.toInt()
+                    tp.style = android.graphics.Paint.Style.FILL; tp.color = 0xFFFFC24A.toInt()
                     nc.drawText(txt, x, y, tp)
                 }
                 val r0 = hdrH.toPx()

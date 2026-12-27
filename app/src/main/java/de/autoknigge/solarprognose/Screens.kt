@@ -831,19 +831,37 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
 
                 vm.selected?.let { sp -> ProfileCard(vm.profile[sp.id], vm.profileFailed, sp.lat, sp.lon, (full?.hours ?: emptyList()).associate { it.time.substring(0, 13) to it.temp }, (full?.hours ?: emptyList()).filter { it.wind >= 0.0 }.associate { it.time.substring(0, 13) to it.wind }) }
 
-                SectionCard(title = "Tabelle", bg = TileTomorrow, borderColor = Color(0xFFE8A060), mutedColor = WarmMuted) {
-                    Row(Modifier.fillMaxWidth()) {
-                        listOf("Tag" to 1.2f, "Ertrag" to 1f, "Spitze" to 0.95f, "Wolken" to 0.85f, "Sonne" to 0.75f).forEach { (t, w) ->
-                            Text(t, fontSize = 11.sp, color = WarmMuted, modifier = Modifier.weight(w))
+                SectionCard(title = "Tabelle", tile3d = true, bg = Color(0xFFB4601A), borderColor = Color(0xFFE8A060), mutedColor = WarmMuted) {
+                    val maxKwh = dayF.days.maxOfOrNull { it.kwh }?.coerceAtLeast(0.1) ?: 1.0
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x33000000)).padding(horizontal = 8.dp, vertical = 5.dp)
+                    ) {
+                        listOf("Tag" to 1.2f, "Ertrag" to 1.15f, "Spitze" to 0.95f, "Wolken" to 0.8f, "Sonne" to 0.75f).forEach { (t, w) ->
+                            Text(t, fontSize = 11.sp, color = GoldLight, fontWeight = FontWeight.Bold, modifier = Modifier.weight(w))
                         }
                     }
                     dayF.days.forEachIndexed { k, d ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Text((k - dayF.todayIndex).let { rel -> if (rel == 0) "Heute" else if (rel == -2 || rel == -1 || rel == 1) Calc.dm(d.date) else Calc.weekday(d.date) + " " + Calc.dm(d.date) }, fontSize = 13.sp, color = Ink, fontWeight = if (k == dayF.todayIndex) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1.2f))
-                            Text(Calc.fmt1(d.kwh) + " kWh", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
-                            Text(Calc.fmt1(d.peak / 1000.0) + " kW", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(0.95f))
-                            Text(d.cloudAvg?.let { Calc.fmt0(it) + " %" } ?: "–", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(0.85f))
-                            Text(d.sunH?.let { Calc.fmt1(it) + " h" } ?: "–", fontSize = 13.sp, color = Ink, modifier = Modifier.weight(0.75f))
+                        val today = k == dayF.todayIndex
+                        val ink = if (today) Color(0xFF2B1600) else Ink
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (today) Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFE5A92B)))
+                                    else Brush.verticalGradient(listOf(Color(if (k % 2 == 0) 0x1AFFFFFF else 0x0DFFFFFF), Color(if (k % 2 == 0) 0x1AFFFFFF else 0x0DFFFFFF)))
+                                )
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text((k - dayF.todayIndex).let { rel -> if (rel == 0) "Heute" else if (rel == -2 || rel == -1 || rel == 1) Calc.dm(d.date) else Calc.weekday(d.date) + " " + Calc.dm(d.date) }, fontSize = 13.sp, color = ink, fontWeight = if (today) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1.2f))
+                            Column(Modifier.weight(1.15f).padding(end = 8.dp)) {
+                                Text(Calc.fmt1(d.kwh) + " kWh", fontSize = 13.sp, color = ink, fontWeight = FontWeight.SemiBold)
+                                Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33000000))) {
+                                    Box(Modifier.fillMaxWidth(fraction = (d.kwh / maxKwh).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(if (today) Color(0xFFC23A1E) else GoldSoft))
+                                }
+                            }
+                            Text(Calc.fmt1(d.peak / 1000.0) + " kW", fontSize = 13.sp, color = ink, modifier = Modifier.weight(0.95f))
+                            Text(d.cloudAvg?.let { Calc.fmt0(it) + " %" } ?: "–", fontSize = 13.sp, color = ink, modifier = Modifier.weight(0.8f))
+                            Text(d.sunH?.let { Calc.fmt1(it) + " h" } ?: "–", fontSize = 13.sp, color = ink, modifier = Modifier.weight(0.75f))
                         }
                     }
                 }
