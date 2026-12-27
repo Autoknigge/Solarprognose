@@ -177,11 +177,6 @@ fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifie
         Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF), androidx.compose.ui.graphics.Color(0x33000000)), start = Offset.Zero, end = Offset(w, h)),
         topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
     )
-    // Glanzlicht oben
-    drawRoundRect(
-        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x55FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF))),
-        topLeft = Offset(9f * d, 5f * d), size = Size(w - 21f * d, 12f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * d)
-    )
 }
 
 @Composable

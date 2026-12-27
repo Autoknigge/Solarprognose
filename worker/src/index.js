@@ -141,13 +141,13 @@ async function prices(url, ctx, env) {
   if (!BZN.has(bzn)) return json({ error: "bad_zone" }, 400);
   const start = berlinDate(-2);
   const end = berlinDate(2);
-  return cached(ctx, `https://cache.invalid/prices5/${bzn}/${start}`, PRICES_TTL, async () => {
+  return cached(ctx, `https://cache.invalid/prices6/${bzn}/${start}`, PRICES_TTL, async () => {
     const r = await pricesBase(bzn, start, end, env);
     if (r.error) return r;
     try {
       const d = JSON.parse(r.text);
       if (Array.isArray(d.unix_seconds) && !d.unix_seconds.length) return { error: json({ error: "no_data", diag: d.diag }, 502) };
-      d.surcharge = SURCHARGE;
+      d.surcharge = surchargeNow();
       return { text: JSON.stringify(d) };
     } catch (e) {
       return r;
@@ -155,17 +155,36 @@ async function prices(url, ctx, env) {
   });
 }
 
-// Durchschnittliche Aufschläge auf den Börsenpreis für Haushalte (ct/kWh netto). Gilt nur für das genannte Jahr, zum Jahreswechsel aktualisieren.
-// Quelle: BDEW-Strompreisanalyse 08/2026 (Haushalt, 3.500 kWh/Jahr). Ohne Beschaffung, Vertrieb und Marge des Anbieters.
-const SURCHARGE = {
-  year: 2026,
-  netzentgelt: 9.24,
-  konzession: 1.666,
-  umlagen: 2.946, // Offshore 0,941 + KWKG 0,446 + Aufschlag besondere Netznutzung 1,559
-  stromsteuer: 2.05,
-  vat: 19,
-  source: "BDEW-Strompreisanalyse 08/2026",
+// Durchschnittliche Aufschläge auf den Börsenpreis für Haushalte (ct/kWh netto), je Kalenderjahr. Ab dem 1. Januar gilt automatisch der Satz des neuen Jahres.
+// Ohne Beschaffung, Vertrieb und Marge des Anbieters.
+const SURCHARGES = {
+  2026: {
+    year: 2026,
+    netzentgelt: 9.24,
+    konzession: 1.666,
+    umlagen: 2.946, // Offshore 0,941 + KWKG 0,446 + Aufschlag besondere Netznutzung 1,559
+    stromsteuer: 2.05,
+    vat: 19,
+    source: "BDEW-Strompreisanalyse 08/2026",
+  },
+  // 2027: Umlagen laut Netzbetreiber-Veröffentlichung (Offshore 1,143 + KWKG 0,451 + besondere Netznutzung 2,027).
+  // Stromsteuer für Haushalte 0,1 ct/kWh laut beschlossener Senkung (zunächst bis 31.12.2027). Netzentgelt: Vorjahreswert plus rund 1,9 % (Schätzung), bitte mit der BDEW-Strompreisanalyse 2027 abgleichen.
+  2027: {
+    year: 2027,
+    netzentgelt: 9.42,
+    konzession: 1.666,
+    umlagen: 3.621,
+    stromsteuer: 0.1,
+    vat: 19,
+    source: "Netzbetreiber-Preisblätter 2027 und Stromsteuer-Senkung; Netzentgelt geschätzt",
+  },
 };
+function surchargeNow() {
+  const y = Number(berlinDate(0).slice(0, 4));
+  const years = Object.keys(SURCHARGES).map(Number).sort((a, b) => a - b);
+  const use = years.filter((k) => k <= y).pop() ?? years[0];
+  return SURCHARGES[use];
+}
 
 async function pricesBase(bzn, start, end, env) {
   const up = await upstream(`https://api.energy-charts.info/price?bzn=${bzn}&start=${start}&end=${end}`);
