@@ -1151,7 +1151,7 @@ private fun profileCloudAt(d: ProfileData, i: Int, hm: Double): Double {
 fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temps: Map<String, Double> = emptyMap(), winds: Map<String, Double> = emptyMap()) {
     SectionCard(
         title = "Niederschlag, Temperatur, Wolken und Wind",
-        tile3d = true, bg = Color(0xFF5E7A1A), borderColor = Color(0xFFF0D58A), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFE6E8BE)
+        tile3d = true, bevel = true, bg = Color(0xFF5E7A1A), borderColor = Color(0xFFF0D58A), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFE6E8BE)
     ) {
         if (d == null || d.time.isEmpty()) {
             Text(if (failed) "Daten gerade nicht erreichbar." else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)

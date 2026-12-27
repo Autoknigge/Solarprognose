@@ -152,7 +152,7 @@ fun SolarRoot(activity: ComponentActivity) {
 // ---------- Bausteine ----------
 
 /** Glänzende 3D-Kachel wie in E-Rechnung: Schatten, Goldrahmen, gewölbte Fläche, Glanzlicht oben. Innenabstand rechts/unten wird mitgerechnet. */
-fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color, bottomDark: Float = 0.40f): Modifier = this.drawBehind {
+fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color, bottomDark: Float = 0.40f, bevel: Boolean = false): Modifier = this.drawBehind {
     val d = density
     val r = 16f * d
     val w = size.width
@@ -177,6 +177,26 @@ fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color, bottomDa
         Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF), androidx.compose.ui.graphics.Color(0x33000000)), start = Offset.Zero, end = Offset(w, h)),
         topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
     )
+    if (bevel) {
+        val tl = Offset(3f * d, 3f * d)
+        // weiches Licht links oben
+        drawRoundRect(
+            Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0x55FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF)), center = Offset(w * 0.18f, h * 0.04f), radius = w * 0.75f),
+            topLeft = tl, size = fs, cornerRadius = fr
+        )
+        // dunkle Vignette unten
+        drawRoundRect(
+            Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x00000000), androidx.compose.ui.graphics.Color(0x55000000)), startY = h * 0.6f, endY = h),
+            topLeft = tl, size = fs, cornerRadius = fr
+        )
+        // Kante: innen hell oben/links, dunkel unten/rechts (wie eine gewölbte Fläche)
+        val inset = 4f * d
+        drawRoundRect(
+            Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xAAFFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF), androidx.compose.ui.graphics.Color(0x88000000)), start = Offset.Zero, end = Offset(w, h)),
+            topLeft = Offset(tl.x + inset / 2, tl.y + inset / 2), size = Size(fs.width - inset, fs.height - inset),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r - 5f * d), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f * d)
+        )
+    }
 }
 
 @Composable
@@ -191,11 +211,12 @@ fun SectionCard(
     darken: Float = 0.45f,
     brush: androidx.compose.ui.graphics.Brush? = null,
     tile3d: Boolean = false,
+    bevel: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
     Column(
-        (if (tile3d) modifier.fillMaxWidth().tile3dBackground(bg) else modifier
+        (if (tile3d) modifier.fillMaxWidth().tile3dBackground(bg, bevel = bevel) else modifier
             .fillMaxWidth()
             .clip(shape)
             .background(brush ?: cardBrush(bg, darken))
