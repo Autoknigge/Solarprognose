@@ -161,7 +161,7 @@ fun HourlyChart(
                 color = if (v == 0.0) axis else if (face != null) grid.copy(alpha = grid.alpha * 0.55f) else grid,
                 start = Offset(ml, yOf(v)),
                 end = Offset(w - mr, yOf(v)),
-                strokeWidth = 1.dp.toPx()
+                strokeWidth = (if (face != null) 0.7f else 1f).dp.toPx()
             )
             nativeCanvas.drawText(Calc.fmt0(v), ml - 6.dp.toPx(), yOf(v) + 4.dp.toPx(), paints.tickRight)
             v += step
@@ -175,7 +175,7 @@ fun HourlyChart(
                     color = if (face != null) axis.copy(alpha = axis.alpha * 0.5f) else axis,
                     start = Offset(xOf(d.start.toDouble()), mt),
                     end = Offset(xOf(d.start.toDouble()), base),
-                    strokeWidth = 1.dp.toPx(),
+                    strokeWidth = (if (face != null) 0.6f else 1f).dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
                 )
             }
