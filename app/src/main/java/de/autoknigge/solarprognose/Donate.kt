@@ -148,24 +148,34 @@ fun DonateCard() {
             "Diese App bleibt für alle kostenlos. Damit das auch so bleibt und ich nicht einschlafe, kannst du mir einen Kaffee ausgeben. Du schaltest damit zwar keine neuen Funktionen frei, aber dafür meinen ewigen Dank.",
             fontSize = 12.5.sp, color = Color(0xFFE9DDB8), lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 14.dp)
         )
-        list.forEachIndexed { i, pd ->
-            val label = names.getOrElse(i) { "Spende" } + " · " + (pd.oneTimePurchaseOfferDetails?.formattedPrice ?: "")
-            val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            val pressed by src.collectIsPressedAsState()
-            val lift = if (pressed) 1.dp else 5.dp   // Höhe der 3D-Kante
-            Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(52.dp)) {
-                // Unterkante (Tiefe)
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(46.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF8A5A0C)))
-                // Oberfläche mit Rand und Glanz
-                Box(
-                    Modifier.align(Alignment.TopCenter).offset(y = 5.dp - lift).fillMaxWidth().height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFF0BE50), Color(0xFFD99A2B))))
-                        .border(2.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFF4C8), Color(0xFFB57A14))), RoundedCornerShape(14.dp))
-                        .clickable(interactionSource = src, indication = null) { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
-                    contentAlignment = Alignment.Center
-                ) { Text(label, color = Color(0xFF0B3B26), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        // Dezent: drei schmale Kacheln nebeneinander, dunkelgrün mit Goldrand
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            list.forEachIndexed { i, pd ->
+                val name = names.getOrElse(i) { "Spende" }
+                val price = pd.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
+                val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val pressed by src.collectIsPressedAsState()
+                val lift = if (pressed) 1.dp else 3.dp   // Höhe der 3D-Kante
+                Box(Modifier.weight(1f).height(48.dp)) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
+                        .clip(RoundedCornerShape(11.dp)).background(Color(0xFF3A2A08)))
+                    Box(
+                        Modifier.align(Alignment.TopCenter).offset(y = 3.dp - lift).fillMaxWidth().height(44.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2F6A50), Color(0xFF1D4A33), Color(0xFF10301F))))
+                            .border(1.5.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFE6C464), Color(0xFF8A6418))), RoundedCornerShape(11.dp))
+                            .clickable(interactionSource = src, indication = null) { Donate.activityOf(ctx)?.let { Donate.buy(it, pd) } },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(name, color = Color(0xFFE9DDB8), fontSize = 11.sp, maxLines = 1)
+                            Text(price, color = Color(0xFFF0C95A), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
     }
