@@ -502,6 +502,17 @@ fun PriceChart(
                     drawRect(color = c, topLeft = Offset(x, topY), size = Size(bw, hh))
                     if (nowSec >= p.start && nowSec < p.start + 3600) {
                         drawRect(color = ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
+                        // Schlanker Pfeil über der aktuellen Stunde, Spitze zeigt auf den Balken
+                        val ax = x + bw / 2
+                        val tipY = topY - 3.dp.toPx()
+                        val headH = 7.dp.toPx()
+                        val headW = 4.dp.toPx()
+                        val startY = maxOf(tipY - 15.dp.toPx(), 1.dp.toPx())
+                        drawLine(color = ink, start = Offset(ax, startY), end = Offset(ax, tipY - headH + 1f), strokeWidth = 1.5.dp.toPx())
+                        val head = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(ax, tipY); lineTo(ax - headW, tipY - headH); lineTo(ax + headW, tipY - headH); close()
+                        }
+                        drawPath(head, color = ink)
                     }
                     val z = Instant.ofEpochSecond(p.start).atZone(zone)
                     if (z.hour % 6 == 0) nativeCanvas.drawText(z.hour.toString(), x + bw / 2, base + 14.dp.toPx(), paints.tickCenter)
