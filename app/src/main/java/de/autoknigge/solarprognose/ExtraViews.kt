@@ -1368,6 +1368,26 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                             drawRoundRect(Color(0xFFE6C464), tl0, Size(bw, 24.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = Stroke(1.2.dp.toPx()))
                             nc.drawText(sym, cx * cw, yy, ip)
                         }
+                        // Mondphase einmal pro Nacht, in der Nachtmitte (Nordhalbkugel, Reihenfolge der Emojis)
+                        run {
+                            val zid = try { ZoneId.of(d.timezone) } catch (e: Exception) { ZoneId.systemDefault() }
+                            val moons = listOf("🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘")
+                            val segs = ArrayList<Pair<Float, Float>>()
+                            var prev = 0f
+                            for ((s0, s1) in bands.sortedBy { it.first }) { if (s0 > prev) segs.add(prev to s0); prev = maxOf(prev, s1) }
+                            if (prev < n) segs.add(prev to n.toFloat())
+                            val mp = android.graphics.Paint().apply { isAntiAlias = true; textSize = 17.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER }
+                            for ((x0, x1) in segs) {
+                                if (x1 - x0 < 5f) continue
+                                val mid = (x0 + x1) / 2f
+                                val idx = mid.toInt().coerceIn(0, n - 1)
+                                val epochDays = try {
+                                    java.time.LocalDateTime.parse(d.time[idx] + (if (d.time[idx].length == 13) ":00" else "")).atZone(zid).toEpochSecond() / 86400.0
+                                } catch (e: Exception) { continue }
+                                val age = ((epochDays - 10962.7597) % 29.530588 + 29.530588) % 29.530588  // Tage seit Neumond (6.1.2000 18:14 UTC)
+                                nc.drawText(moons[((age / 29.530588 * 8) + 0.5).toInt() % 8], mid * cw, r0 + 24.dp.toPx(), mp)
+                            }
+                        }
                         snow.forEach { badge("❄️", it, iy) }
                         heavy.forEach { badge("🌧️", it, iy) }
                         storm.forEach { badge("💨", it, iy + 30.dp.toPx()) }
