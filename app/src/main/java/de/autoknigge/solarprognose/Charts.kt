@@ -407,15 +407,16 @@ fun MonthChart(
 }
 
 /** Balken mit dezenter 3D-Wirkung: weicher Schatten, leichter Verlauf (oben heller, unten dunkler), helle Kante links und oben. */
-fun DrawScope.bar3d(path: Path, color: Color, left: Float, top: Float, right: Float, bottom: Float) {
+fun DrawScope.bar3d(path: Path, color: Color, left: Float, top: Float, right: Float, bottom: Float, soft: Boolean = false) {
     val a = color.alpha
     val base = color.copy(alpha = 1f)
-    val hi = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f).copy(alpha = a)
-    val lo = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.24f).copy(alpha = a)
-    translate(1.5.dp.toPx(), 1.5.dp.toPx()) { drawPath(path, color = Color.Black.copy(alpha = 0.22f * a)) }
+    // soft: schmale Balken (Börsenpreis) bleiben scharf, nur ein ganz leichter Verlauf
+    val hi = androidx.compose.ui.graphics.lerp(base, Color.White, if (soft) 0.10f else 0.22f).copy(alpha = a)
+    val lo = androidx.compose.ui.graphics.lerp(base, Color.Black, if (soft) 0.10f else 0.24f).copy(alpha = a)
+    if (!soft) translate(1.5.dp.toPx(), 1.5.dp.toPx()) { drawPath(path, color = Color.Black.copy(alpha = 0.22f * a)) }
     drawPath(path, brush = Brush.verticalGradient(listOf(hi, color, lo), startY = top, endY = bottom))
     val edge = 1.5.dp.toPx()
-    if (right - left > edge * 3 && bottom - top > edge * 3) {
+    if (!soft && right - left > edge * 3 && bottom - top > edge * 3) {
         drawRect(Color.White.copy(alpha = 0.28f * a), Offset(left, top + edge), Size(edge, bottom - top - edge))
         drawRect(Color.White.copy(alpha = 0.22f * a), Offset(left + edge, top), Size(right - left - 2 * edge, edge * 0.8f))
     }
@@ -517,7 +518,7 @@ fun PriceChart(
                     val topY = minOf(y, zeroY)
                     val hh = maxOf(Math.abs(zeroY - y), 1f)
                     val rp = Path().apply { addRect(androidx.compose.ui.geometry.Rect(x, topY, x + bw, topY + hh)) }
-                    bar3d(rp, c, x, topY, x + bw, topY + hh)
+                    bar3d(rp, c, x, topY, x + bw, topY + hh, soft = true)
                     if (nowSec >= p.start && nowSec < p.start + 3600) {
                         drawRect(color = ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
                         // Schlanker Pfeil über der aktuellen Stunde, Spitze zeigt auf den Balken

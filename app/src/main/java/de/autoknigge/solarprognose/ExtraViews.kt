@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -636,7 +637,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
                 Box(Modifier.fillMaxWidth().height(34.dp)) {
                     Box(Modifier.fillMaxWidth(lf).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0x40FFFFFF)))
-                    Box(Modifier.fillMaxWidth(pf).fillMaxHeight(0.82f).align(androidx.compose.ui.Alignment.CenterStart).clip(RoundedCornerShape(6.dp)).background(if (deckt) okCol else lowCol), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Box(Modifier.fillMaxWidth(pf).fillMaxHeight(0.82f).align(androidx.compose.ui.Alignment.CenterStart).glossBar(if (deckt) okCol else lowCol), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text("Erzeugung " + Calc.fmt1(prod / 1000.0) + " GW · " + Calc.fmt0(prod / lastMw * 100.0) + " %", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
                     }
                     Row(Modifier.fillMaxSize()) {
@@ -693,10 +694,10 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 Text("Gesamtverbrauch (geschätzt): ca. " + Calc.fmt0(total) + " GW", fontSize = 12.sp, color = LocalMuted.current, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.clickable { showGes = true })
                 Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(26.dp).clip(RoundedCornerShape(6.dp))) {
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight((netGw / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0x40FFFFFF)), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                        Box(Modifier.weight((netGw / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().glossBar(Color(0xFF4F4F4F), 0.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                             Text("Netzlast " + Calc.fmt1(netGw) + " GW", fontSize = 12.sp, color = LocalInk.current, modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
                         }
-                        if (hid >= 0.3) Box(Modifier.weight((hid / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().background(Color(0xFF7FA6D9)))
+                        if (hid >= 0.3) Box(Modifier.weight((hid / total).toFloat().coerceAtLeast(0.05f)).fillMaxHeight().glossBar(Color(0xFF7FA6D9), 0.dp))
                     }
                 }
                 if (hid >= 0.3) Text("Blau: + ca. " + Calc.fmt1(hid) + " GW Zusatz", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF7FA6D9), modifier = Modifier.padding(top = 3.dp))
@@ -917,6 +918,15 @@ private val MIX_GROUPS_UI = Extras.MIX_GROUPS
 private val CO2_G = mapOf(
     "Kohle" to 1065.0, "Erdgas" to 460.0, "Biomasse" to 290.0, "Wind" to 12.0, "Wasserkraft" to 12.0, "Pumpspeicher" to 86.0, "Batterie" to 55.0, "Solar" to 56.0, "Sonstige" to 500.0
 )
+
+/** Waagerechter Balken mit dezentem Glanz: Verlauf, helle Oberkante, dunkle Unterkante. */
+fun Modifier.glossBar(color: Color, radius: androidx.compose.ui.unit.Dp = 6.dp): Modifier = this
+    .clip(RoundedCornerShape(radius))
+    .drawBehind {
+        drawRect(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(color, Color.White, 0.20f), color, androidx.compose.ui.graphics.lerp(color, Color.Black, 0.28f))))
+        drawRect(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x00FFFFFF))), size = Size(size.width, size.height * 0.45f))
+        drawRect(Color(0x33000000), topLeft = Offset(0f, size.height - 1.5.dp.toPx()), size = Size(size.width, 1.5.dp.toPx()))
+    }
 
 /** Anteil von Solar und Erneuerbaren am aktuellen Strombedarf in Deutschland (Energy-Charts). */
 @Composable
