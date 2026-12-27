@@ -984,7 +984,7 @@ fun GridNowCard(m: MixSeries) {
 @Composable
 fun DayCard(f: Forecast, k: Int, topW: Double, stepW: Double, tMin: Double, tMax: Double, base: Color) {
     val d = f.days[k]
-    val dark = base.luminance() > 0.45f
+    val dark = base.luminance() > 0.25f
     val ink = if (dark) Color(0xFF2B1600) else Color.White
     val muted = if (dark) Color(0xFF4A2D0C) else Color(0xFFFFF1DE)
     val tempCol = if (dark) Color(0xFF0E2F4F) else Color(0xFF10263D)
@@ -994,7 +994,7 @@ fun DayCard(f: Forecast, k: Int, topW: Double, stepW: Double, tMin: Double, tMax
     val tHi = hs.maxOfOrNull { it.temp }
     val rel = k - f.todayIndex
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(cardBrush(base, 0.35f)).border(1.dp, base.copy(alpha = 0.6f), shape).padding(10.dp),
+        Modifier.fillMaxWidth().tile3dBackground(base, 0.22f).padding(start = 14.dp, top = 12.dp, end = 19.dp, bottom = 21.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

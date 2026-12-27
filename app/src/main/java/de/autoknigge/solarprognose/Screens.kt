@@ -152,7 +152,7 @@ fun SolarRoot(activity: ComponentActivity) {
 // ---------- Bausteine ----------
 
 /** Glänzende 3D-Kachel wie in E-Rechnung: Schatten, Goldrahmen, gewölbte Fläche, Glanzlicht oben. Innenabstand rechts/unten wird mitgerechnet. */
-fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifier = this.drawBehind {
+fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color, bottomDark: Float = 0.40f): Modifier = this.drawBehind {
     val d = density
     val r = 16f * d
     val w = size.width
@@ -170,7 +170,7 @@ fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifie
     val fs = Size(w - 9f * d, h - 12f * d)
     val fr = androidx.compose.ui.geometry.CornerRadius(r - 3f * d)
     drawRoundRect(
-        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(face, white, 0.06f), face, androidx.compose.ui.graphics.lerp(face, black, 0.40f))),
+        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(face, white, 0.06f), face, androidx.compose.ui.graphics.lerp(face, black, bottomDark))),
         topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
     )
     drawRoundRect(
@@ -769,9 +769,13 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         if (shown.size > 1) Text("← wischen →", fontSize = 12.sp, color = Muted)
                     }
                     DayPager(shown.size, pf.todayIndex.coerceIn(0, shown.size - 1)) { i ->
-                        val frac = if (shown.size > 1) i / (shown.size - 1f) else 0f
-                        val col = if (i < pf.todayIndex) androidx.compose.ui.graphics.lerp(Panel2, Color(0xFF3F7F68), 0.5f)
-                        else androidx.compose.ui.graphics.lerp(TileToday, Color(0xFFF5C77E), ((i - pf.todayIndex) / (shown.size - 1 - pf.todayIndex).coerceAtLeast(1).toFloat()))
+                        // Kachelfarben wie in E-Rechnung: vergangene Tage dunkelgrün, heute rot, danach Amber, Gold, Ocker, Oliv, Grün, Braun im Wechsel
+                        val upcoming = listOf(Color(0xFFE17601), Color(0xFFE5A92B), Color(0xFFD88120), Color(0xFF7A8F1E), Color(0xFF2F7A5A), Color(0xFF9A6A44))
+                        val col = when {
+                            i < pf.todayIndex -> Color(0xFF2E6B52)
+                            i == pf.todayIndex -> Color(0xFFC23A1E)
+                            else -> upcoming[(i - pf.todayIndex - 1) % upcoming.size]
+                        }
                         DayCard(pf, i, topW, stepW, tMin, tMax, col)
                     }
                 }
