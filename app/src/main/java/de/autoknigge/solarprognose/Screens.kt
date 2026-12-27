@@ -768,9 +768,10 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     title = "Leistung pro Stunde (Watt)",
                     tile3d = true, bevel = true,
                     // gleiche Farbe je Zeitraum wie bei "Bewölkung und Temperatur"
-                    bg = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
+                    bg = when (range) { -2 -> Color(0xFFE0951A); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF4A2C17) },
                     borderColor = Color(0xFFF08A70),
-                                    mutedColor = WarmMuted,
+                                    mutedColor = if (range == -2) Color(0xFF4A2C0A) else WarmMuted,
+                    inkColor = if (range == -2) Color(0xFF2A1B08) else Ink,
                 ) {
                     RangeChips(range) { range = it; selHour = null; selWx = null }
                     val sh = selHour
@@ -786,19 +787,20 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         nowC = hourNow,
                         selected = sh,
                         onSelect = { selHour = it },
-                        ink = Ink,
-                        muted = WarmMuted,
-                        grid = Color(0x33FFFFFF),
-                        axis = Color(0x66FFFFFF),
+                        ink = if (range == -2) Color(0xFF2A1B08) else Ink,
+                        muted = if (range == -2) Color(0xFF4A2C0A) else WarmMuted,
+                        grid = if (range == -2) Color(0x33000000) else Color(0x33FFFFFF),
+                        axis = if (range == -2) Color(0x66000000) else Color(0x66FFFFFF),
                         lineColor = Color.Black,
-                        face = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
+                        shade = range == 1,
+                        face = when (range) { -2 -> Color(0xFFE0951A); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF4A2C17) },
                         sunOf = { dt ->
                             Calc.sunTimes(plant.lat, plant.lon, forecast?.timezone ?: "Europe/Berlin", java.time.LocalDate.parse(dt))?.let { (a, b) ->
                                 (a.substring(0, 2).toInt() + a.substring(3, 5).toInt() / 60f) to (b.substring(0, 2).toInt() + b.substring(3, 5).toInt() / 60f)
                             }
                         }
                     )
-                    Text("Tippe oder wische ins Diagramm für Details.", fontSize = 11.5.sp, color = WarmMuted)
+                    Text("Tippe oder wische ins Diagramm für Details.", fontSize = 11.5.sp, color = if (range == -2) Color(0xFF4A2C0A) else WarmMuted)
                 }
 
                 val pf = dayF
@@ -842,14 +844,15 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     title = "Bewölkung und Temperatur",
                     tile3d = true,
                     // Je Zeitraum eine eigene, aufeinander abgestimmte Kachelfarbe (rot, orange, oliv, grün)
-                    bg = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
+                    bg = when (range) { -2 -> Color(0xFFE0951A); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF4A2C17) },
                     borderColor = Color(0xFFFFB27A),
-                                    mutedColor = WarmMuted,
+                                    mutedColor = if (range == -2) Color(0xFF4A2C0A) else WarmMuted,
+                    inkColor = if (range == -2) Color(0xFF2A1B08) else Ink,
                 ) {
                     RangeChips(range) { range = it; selHour = null; selWx = null }
                     val sw = selWx
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("━ Temperatur (°C, links)", fontSize = 11.5.sp, color = if (range == 1) Color.Black else TempColor)
+                        Text("━ Temperatur (°C, links)", fontSize = 11.5.sp, color = if (range == 1 || range == -2) Color.Black else TempColor)
                         Text("▇ Bewölkung (%, rechts)", fontSize = 11.5.sp, color = CloudColorLight)
                     }
                     Text(
@@ -868,7 +871,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         muted = WarmMuted,
                         grid = Color(0x33FFFFFF),
                         axis = Color(0x66FFFFFF),
-                        tempColor = if (range == 1) Color.Black else TempColor,
+                        tempColor = if (range == 1 || range == -2) Color.Black else TempColor,
                         cloudColor = CloudColorLight
                     )
                     Text("Tippe oder wische ins Diagramm für Details.", fontSize = 11.5.sp, color = WarmMuted)

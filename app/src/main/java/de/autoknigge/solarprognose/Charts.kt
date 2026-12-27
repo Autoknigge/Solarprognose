@@ -82,6 +82,8 @@ fun HourlyChart(
     lineColor: Color = Color(0xFFFFF3C4),
     /** Kachelfarbe: dann Tag/Nacht-Hintergrund in ihrem Farbton, Goldlinie und Spitzenplakette. */
     face: Color? = null,
+    /** Tag/Nacht-Hintergrund zeichnen (sonst nur Goldlinie und Plakette). */
+    shade: Boolean = true,
     /** Datum (yyyy-MM-dd) -> Sonnenaufgang und -untergang in Stunden. */
     sunOf: ((String) -> Pair<Float, Float>?)? = null
 ) {
@@ -129,7 +131,7 @@ fun HourlyChart(
         fun yOf(v: Double): Float = mt + ih - (v / top * ih).toFloat()
 
         // Tag/Nacht-Hintergrund im Farbton der Kachel: nachts dunkler, zum Mittag heller
-        if (face != null && sunOf != null) {
+        if (shade && face != null && sunOf != null) {
             val night = androidx.compose.ui.graphics.lerp(face, Color.Black, 0.55f)
             val dayC = androidx.compose.ui.graphics.lerp(face, Color.White, 0.14f)
             val sunCache = HashMap<String, Pair<Float, Float>?>()
