@@ -933,21 +933,24 @@ fun Modifier.glossBar(color: Color, radius: androidx.compose.ui.unit.Dp = 6.dp):
 fun GridNowCard(m: MixSeries) {
     val solar = m.solarShare
     val ren = m.renShare
+    val wind = m.windShare
     if (solar == null || ren == null) return
     val zone = ZoneId.of("Europe/Berlin")
     val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
     SectionCard(
-        title = "Strombedarf jetzt: Anteil Solar und Erneuerbare",
+        title = "Anteil am Strombedarf",
         tile3d = true, bg = Color(0xFF24704F), borderColor = Color(0xFFE6C464), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFD4E3D2)
     ) {
         Text(
-            "Deutschland, Stand " + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""),
+            "Stand " + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""),
             fontSize = 12.sp, color = LocalMuted.current
         )
         listOf(
-            Triple("Solarstrom (Anteil am Verbrauch)", solar, Color(0xFFF5C84A)),
-            Triple("Erneuerbare gesamt (Anteil am Verbrauch)", ren, Color(0xFF8BE3A8))
-        ).forEach { (label, pct, col) ->
+            Triple("Solarstrom", solar, Color(0xFFF5C84A)),
+            Triple("Windstrom", wind, Color(0xFF6FA8FF)),
+            Triple("Erneuerbare gesamt", ren, Color(0xFF8BE3A8))
+        ).filter { it.second != null }.forEach { (label, pctN, col) ->
+            val pct = pctN ?: 0.0
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
                     Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(1f))
@@ -970,10 +973,6 @@ fun GridNowCard(m: MixSeries) {
             }
         }
         if (ren > 100.0) Text("Über 100 %: Es wird mehr erneuerbarer Strom erzeugt als gerade verbraucht wird.", fontSize = 11.sp, color = LocalInk.current, lineHeight = 15.sp)
-        Text(
-            "Anteil an der aktuellen Last (Stromverbrauch) in Deutschland.",
-            fontSize = 10.5.sp, color = LocalMuted.current, lineHeight = 14.sp
-        )
     }
 }
 

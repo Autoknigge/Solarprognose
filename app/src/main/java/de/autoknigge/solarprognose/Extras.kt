@@ -32,7 +32,9 @@ class MixSeries(
     /** Ab diesem Index sind die Werte vorläufig (Solar/Wind aus Prognose, Rest fortgeschrieben); -1 = alles gemessen. */
     val estFrom: Int = -1,
     /** Quelle von Import/Export: "physikalisch" (cbpf), "Handel" (cbet, Rückfall) oder "" (nur Gesamtzeile aus public_power). */
-    val tradeSrc: String = ""
+    val tradeSrc: String = "",
+    /** Anteil von Windstrom am aktuellen Strombedarf (%). */
+    val windShare: Double? = null
 )
 
 enum class WeatherKind { Sun, SunCloud, Cloud, Rain, Snow, Hail, Thunder, Storm }
@@ -819,6 +821,7 @@ object Extras {
         // Anteil am aktuellen Strombedarf: letzter Zeitpunkt mit Lastwert
         var solarShare: Double? = null
         var renShare: Double? = null
+        var windShare: Double? = null
         var shareT = 0L
         val la = loadArr
         if (la != null) {
@@ -829,6 +832,7 @@ object Extras {
             if (li >= 0) {
                 val load = la.getDouble(li)
                 solarShare = raw["Solar"]!![li] / load * 100.0
+                windShare = raw["Wind"]!![li] / load * 100.0
                 val rsl = rslArr
                 renShare = if (rsl != null && li < rsl.length() && !rsl.isNull(li)) rsl.getDouble(li)
                 else (raw["Solar"]!![li] + raw["Wind"]!![li] + raw["Biomasse"]!![li] + raw["Wasserkraft"]!![li]) / load * 100.0
@@ -836,7 +840,7 @@ object Extras {
             }
         }
         return MixSeries(times, out, haveTrade || cbet != null, solarShare, renShare, shareT, -1,
-            if (carried && tradeSrc.isNotEmpty()) "$tradeSrc, jüngste Werte fortgeschrieben" else tradeSrc)
+            if (carried && tradeSrc.isNotEmpty()) "$tradeSrc, jüngste Werte fortgeschrieben" else tradeSrc, windShare)
     }
 
     /** Grenzüberschreitender Handel je Land (GW), als MW: je Zeitpunkt [Summe der Einfuhren, Summe der Ausfuhren]. */
@@ -1196,6 +1200,7 @@ object Extras {
         // Anteile am Verbrauch auf den vorläufigen Zeitpunkt umrechnen: Last aus Prognose, sonst vom letzten Messwert abgeleitet
         var sShare = s.solarShare
         var rShare = s.renShare
+        var wShare = s.windShare
         var sT = s.shareT
         val mi = s.t.indexOf(s.shareT)
         val lastI = n + add - 1
@@ -1205,6 +1210,7 @@ object Extras {
         if (load != null && load > 1000.0) {
             fun g(k: String) = v2[k]?.get(lastI) ?: 0.0
             sShare = g("Solar") / load * 100.0
+            wShare = g("Wind") / load * 100.0
             rShare = (g("Solar") + g("Wind") + g("Biomasse") + g("Wasserkraft")) / load * 100.0
             sT = t2[lastI]
         }
@@ -1214,7 +1220,7 @@ object Extras {
             if (ss != null) sShare = ss
             sT = t2[lastI]
         }
-        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc)
+        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc, wShare)
     }
 
     /** Ergänzt die Tagesreihe um vorläufige Punkte bis jetzt (Prognosen); dauert länger und kommt deshalb nach der Grundansicht. */
