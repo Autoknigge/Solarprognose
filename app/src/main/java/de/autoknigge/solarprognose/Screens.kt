@@ -797,14 +797,15 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 SectionCard(
                     title = "Bewölkung und Temperatur",
                     tile3d = true,
-                    bg = Color(0xFFD24E01),
+                    // Je Zeitraum eine eigene, aufeinander abgestimmte Kachelfarbe (rot, orange, oliv, grün)
+                    bg = when (range) { -2 -> Color(0xFFB8341C); 1 -> Color(0xFFD24E01); 3 -> Color(0xFF6A7F14); else -> Color(0xFF1F6A4C) },
                     borderColor = Color(0xFFFFB27A),
                                     mutedColor = WarmMuted,
                 ) {
                     RangeChips(range) { range = it; selHour = null; selWx = null }
                     val sw = selWx
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("━ Temperatur (°C, links)", fontSize = 11.5.sp, color = Color.Black)
+                        Text("━ Temperatur (°C, links)", fontSize = 11.5.sp, color = if (range == 1) Color.Black else TempColor)
                         Text("▇ Bewölkung (%, rechts)", fontSize = 11.5.sp, color = CloudColorLight)
                     }
                     Text(
@@ -823,7 +824,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                         muted = WarmMuted,
                         grid = Color(0x33FFFFFF),
                         axis = Color(0x66FFFFFF),
-                        tempColor = Color.Black,
+                        tempColor = if (range == 1) Color.Black else TempColor,
                         cloudColor = CloudColorLight
                     )
                     Text("Tippe oder wische ins Diagramm für Details.", fontSize = 11.5.sp, color = WarmMuted)
