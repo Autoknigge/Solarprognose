@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -286,7 +288,7 @@ fun DailyChart(
                         androidx.compose.ui.graphics.lerp(GoldDark, GoldLight, t)
                     }
                 }
-                drawPath(path, color = if (selected == null || selected == k) barColor else barColor.copy(alpha = 0.55f))
+                bar3d(path, if (selected == null || selected == k) barColor else barColor.copy(alpha = 0.55f), x, y, x + bw, base)
             }
             nativeCanvas.drawText(Calc.fmt1(d.kwh), cx, minOf(y, base - 2.dp.toPx()) - 6.dp.toPx(), paints.barLabel)
             nativeCanvas.drawText(if (k == f.todayIndex) "Heute" else Calc.weekday(d.date), cx, base + 17.dp.toPx(), if (k == f.todayIndex) paints.dayToday else paints.day)
@@ -375,7 +377,7 @@ fun MonthChart(
                         )
                     )
                 }
-                drawPath(path, color = c)
+                bar3d(path, c, x, y, x + bw, base)
             }
             // Prognosewert rot (im aktuellen Monat weiß auf Orange), alle auf gleicher Höhe unten im Balken
             nativeCanvas.drawText(String.format(Locale.GERMANY, "%.0f", v), cx, base - 5.dp.toPx() - (if (stagger && k % 2 == 1) 13.dp.toPx() else 0f), whitePaint)
@@ -401,6 +403,21 @@ fun MonthChart(
             }
             nativeCanvas.drawText(MONTHS[k], cx, base + 15.dp.toPx(), if (k == currentMonth) paints.dayToday else paints.tickCenter)
         }
+    }
+}
+
+/** Balken mit dezenter 3D-Wirkung: weicher Schatten, leichter Verlauf (oben heller, unten dunkler), helle Kante links und oben. */
+fun DrawScope.bar3d(path: Path, color: Color, left: Float, top: Float, right: Float, bottom: Float) {
+    val a = color.alpha
+    val base = color.copy(alpha = 1f)
+    val hi = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f).copy(alpha = a)
+    val lo = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.24f).copy(alpha = a)
+    translate(1.5.dp.toPx(), 1.5.dp.toPx()) { drawPath(path, color = Color.Black.copy(alpha = 0.22f * a)) }
+    drawPath(path, brush = Brush.verticalGradient(listOf(hi, color, lo), startY = top, endY = bottom))
+    val edge = 1.5.dp.toPx()
+    if (right - left > edge * 3 && bottom - top > edge * 3) {
+        drawRect(Color.White.copy(alpha = 0.28f * a), Offset(left, top + edge), Size(edge, bottom - top - edge))
+        drawRect(Color.White.copy(alpha = 0.22f * a), Offset(left + edge, top), Size(right - left - 2 * edge, edge * 0.8f))
     }
 }
 
@@ -499,7 +516,8 @@ fun PriceChart(
                     val c = if (selected == null || selected == i) c0 else c0.copy(alpha = 0.55f)
                     val topY = minOf(y, zeroY)
                     val hh = maxOf(Math.abs(zeroY - y), 1f)
-                    drawRect(color = c, topLeft = Offset(x, topY), size = Size(bw, hh))
+                    val rp = Path().apply { addRect(androidx.compose.ui.geometry.Rect(x, topY, x + bw, topY + hh)) }
+                    bar3d(rp, c, x, topY, x + bw, topY + hh)
                     if (nowSec >= p.start && nowSec < p.start + 3600) {
                         drawRect(color = ink, topLeft = Offset(x - 1f, topY - 1f), size = Size(bw + 2f, hh + 2f), style = Stroke(width = 1.5.dp.toPx()))
                         // Schlanker Pfeil über der aktuellen Stunde, Spitze zeigt auf den Balken
