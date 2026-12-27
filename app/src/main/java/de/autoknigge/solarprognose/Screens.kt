@@ -170,7 +170,7 @@ fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifie
     val fs = Size(w - 9f * d, h - 12f * d)
     val fr = androidx.compose.ui.geometry.CornerRadius(r - 3f * d)
     drawRoundRect(
-        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(face, white, 0.28f), face, androidx.compose.ui.graphics.lerp(face, black, 0.38f))),
+        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(face, white, 0.06f), face, androidx.compose.ui.graphics.lerp(face, black, 0.40f))),
         topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
     )
     drawRoundRect(
@@ -179,8 +179,8 @@ fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifie
     )
     // Glanzlicht oben
     drawRoundRect(
-        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x66FFFFFF), androidx.compose.ui.graphics.Color(0x05FFFFFF))),
-        topLeft = Offset(9f * d, 6f * d), size = Size(w - 21f * d, 30f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f * d)
+        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x55FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF))),
+        topLeft = Offset(9f * d, 5f * d), size = Size(w - 21f * d, 12f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * d)
     )
 }
 
@@ -277,7 +277,7 @@ private fun dayInfo(d: Day): String =
 private fun RangeChips(range: Int, onSelect: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(-2 to "-2 Tage", 1 to "1 Tag", 3 to "3 Tage", 7 to "7 Tage").forEach { (v, l) ->
-            FilterChip(selected = range == v, onClick = { onSelect(v) }, label = { Text(l) })
+            FilterChip(selected = range == v, onClick = { onSelect(v) }, label = { Text(l, color = if (range == v) Ink else LocalInk.current) })
         }
     }
 }
