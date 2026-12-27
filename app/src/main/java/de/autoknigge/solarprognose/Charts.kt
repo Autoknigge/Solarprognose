@@ -1,6 +1,7 @@
 package de.autoknigge.solarprognose
 
 import android.graphics.Paint
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -132,8 +133,8 @@ fun HourlyChart(
 
         // Tag/Nacht-Hintergrund im Farbton der Kachel: nachts dunkler, zum Mittag heller
         if (shade && face != null && sunOf != null) {
-            val night = androidx.compose.ui.graphics.lerp(face, Color.Black, 0.55f)
-            val dayC = androidx.compose.ui.graphics.lerp(face, Color.White, 0.14f)
+            val night = androidx.compose.ui.graphics.lerp(face, Color.Black, 0.24f)
+            val dayC = androidx.compose.ui.graphics.lerp(face, Color.White, 0.16f)
             val sunCache = HashMap<String, Pair<Float, Float>?>()
             val stepC = 0.25f
             var c = 0f
@@ -144,10 +145,10 @@ fun HourlyChart(
                 val tod = hr.hour + (c - c.toInt())
                 var lf = 0f
                 if (sun != null) {
-                    val a0 = sun.first - 1f; val a1 = sun.second + 1f
+                    val a0 = sun.first - 2f; val a1 = sun.second + 2f
                     if (tod in a0..a1) lf = Math.sin(Math.PI * (tod - a0) / (a1 - a0)).toFloat()
                 }
-                val t = (lf * 2.2f).coerceIn(0f, 1f)
+                val t = (lf * 1.5f).coerceIn(0f, 1f)
                 drawRect(androidx.compose.ui.graphics.lerp(night, dayC, t), Offset(xOf(c.toDouble()), mt), androidx.compose.ui.geometry.Size(stepC / n * iw + 1f, ih))
                 c += stepC
             }
@@ -157,7 +158,7 @@ fun HourlyChart(
         var v = 0.0
         while (v <= top + 0.001) {
             drawLine(
-                color = if (v == 0.0) axis else grid,
+                color = if (v == 0.0) axis else if (face != null) grid.copy(alpha = grid.alpha * 0.55f) else grid,
                 start = Offset(ml, yOf(v)),
                 end = Offset(w - mr, yOf(v)),
                 strokeWidth = 1.dp.toPx()
@@ -171,7 +172,7 @@ fun HourlyChart(
         f.days.filter { it.start < n }.forEachIndexed { k, d ->
             if (d.start > 0) {
                 drawLine(
-                    color = axis,
+                    color = if (face != null) axis.copy(alpha = axis.alpha * 0.5f) else axis,
                     start = Offset(xOf(d.start.toDouble()), mt),
                     end = Offset(xOf(d.start.toDouble()), base),
                     strokeWidth = 1.dp.toPx(),
@@ -214,15 +215,16 @@ fun HourlyChart(
         drawPath(
             area,
             brush = Brush.verticalGradient(
-                colors = if (face != null) listOf(Color(0xFFFFD36A).copy(alpha = 0.85f), Color(0xFFE5822A).copy(alpha = 0.55f), Color(0xFF7A1E0C).copy(alpha = 0.35f))
+                colors = if (face != null && face.luminance() > 0.3f) listOf(Color(0xFFA32A0C).copy(alpha = 0.92f), Color(0xFF8A2208).copy(alpha = 0.85f), Color(0xFF5E1606).copy(alpha = 0.75f))
+                else if (face != null) listOf(Color(0xFFFFD36A).copy(alpha = 0.85f), Color(0xFFE5822A).copy(alpha = 0.6f), Color(0xFF7A1E0C).copy(alpha = 0.4f))
                 else listOf(Gold.copy(alpha = 0.55f), Gold.copy(alpha = 0.04f)),
                 startY = mt,
                 endY = base
             )
         )
         if (face != null) {
-            drawPath(line, color = Color(0xCC000000), style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(line, color = Color(0xFFFFE08A), style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(line, color = Color(0xCC000000), style = Stroke(width = 3.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(line, color = Color(0xFFFFE08A), style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             // Spitzenwert als Plakette
             var pi = 1
             for (i in 1 until n) if (f.hours[i].power > f.hours[pi].power) pi = i
