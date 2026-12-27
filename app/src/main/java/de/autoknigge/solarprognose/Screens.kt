@@ -72,6 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -148,6 +151,39 @@ fun SolarRoot(activity: ComponentActivity) {
 
 // ---------- Bausteine ----------
 
+/** Glänzende 3D-Kachel wie in E-Rechnung: Schatten, Goldrahmen, gewölbte Fläche, Glanzlicht oben. Innenabstand rechts/unten wird mitgerechnet. */
+fun Modifier.tile3dBackground(face: androidx.compose.ui.graphics.Color): Modifier = this.drawBehind {
+    val d = density
+    val r = 16f * d
+    val w = size.width
+    val h = size.height
+    val white = androidx.compose.ui.graphics.Color.White
+    val black = androidx.compose.ui.graphics.Color.Black
+    // Schatten
+    drawRoundRect(androidx.compose.ui.graphics.Color(0x99000000), topLeft = Offset(3f * d, 6f * d), size = Size(w - 3f * d, h - 6f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
+    // Goldrahmen
+    drawRoundRect(
+        Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFF3BD), androidx.compose.ui.graphics.Color(0xFFD9A93A), androidx.compose.ui.graphics.Color(0xFF4A2E10)), start = Offset.Zero, end = Offset(w, h)),
+        size = Size(w - 3f * d, h - 6f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r)
+    )
+    // Fläche
+    val fs = Size(w - 9f * d, h - 12f * d)
+    val fr = androidx.compose.ui.geometry.CornerRadius(r - 3f * d)
+    drawRoundRect(
+        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(face, white, 0.28f), face, androidx.compose.ui.graphics.lerp(face, black, 0.38f))),
+        topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
+    )
+    drawRoundRect(
+        Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x33FFFFFF), androidx.compose.ui.graphics.Color(0x00FFFFFF), androidx.compose.ui.graphics.Color(0x33000000)), start = Offset.Zero, end = Offset(w, h)),
+        topLeft = Offset(3f * d, 3f * d), size = fs, cornerRadius = fr
+    )
+    // Glanzlicht oben
+    drawRoundRect(
+        Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0x66FFFFFF), androidx.compose.ui.graphics.Color(0x05FFFFFF))),
+        topLeft = Offset(9f * d, 6f * d), size = Size(w - 21f * d, 30f * d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f * d)
+    )
+}
+
 @Composable
 fun SectionCard(
     title: String,
@@ -159,16 +195,17 @@ fun SectionCard(
     mutedColor: androidx.compose.ui.graphics.Color = Muted,
     darken: Float = 0.45f,
     brush: androidx.compose.ui.graphics.Brush? = null,
+    tile3d: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier
+        (if (tile3d) modifier.fillMaxWidth().tile3dBackground(bg) else modifier
             .fillMaxWidth()
             .clip(shape)
             .background(brush ?: cardBrush(bg, darken))
-            .border(1.dp, borderColor, shape)
-            .padding(14.dp),
+            .border(1.dp, borderColor, shape))
+            .padding(start = 14.dp, top = 14.dp, end = if (tile3d) 20.dp else 14.dp, bottom = if (tile3d) 23.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (title.isNotEmpty() || trailing != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -759,6 +796,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                 NetzLastCard(vm.mixSeries[11], vm.mixSeries[0], 11 in vm.mixFailed) { vm.retryMix(11) }
                 SectionCard(
                     title = "Bewölkung und Temperatur",
+                    tile3d = true,
                     bg = Color(0xFFD24E01),
                     borderColor = Color(0xFFFFB27A),
                                     mutedColor = WarmMuted,
