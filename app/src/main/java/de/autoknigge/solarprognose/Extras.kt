@@ -414,7 +414,7 @@ object Extras {
     }
 
     fun netExportGw(s: MixSeries?): Double? {
-        if (s == null || !s.hasTrade) return null
+        if (s == null || !s.hasTrade || s.t.isEmpty() || System.currentTimeMillis() / 1000 - s.t.last() > 12 * 3600L) return null
         val im = s.v["Import"] ?: return null; val ex = s.v["Export"] ?: return null
         val vals = ArrayList<Double>()
         var i = minOf(im.size, ex.size) - 1
@@ -767,6 +767,16 @@ object Extras {
             // nur in der ersten Stunde nach Mitternacht (Berlin), sonst unverändert
             fun early(i: Int) = Instant.ofEpochSecond(t.getLong(i)).atZone(berlin).hour == 0
             while (last >= 0 && reported[last] < thr && early(last)) last--
+        }
+        // Unvollständige Endwerte nicht zeichnen: Wind (Land und See) und Last müssen gemeldet sein
+        run {
+            val pflicht = ArrayList<org.json.JSONArray>()
+            for (k in 0 until types.length()) {
+                val ty = types.getJSONObject(k)
+                if (ty.optString("name").lowercase().contains("wind")) ty.optJSONArray("data")?.let { pflicht.add(it) }
+            }
+            loadArr?.let { pflicht.add(it) }
+            while (last >= 0 && pflicht.any { last >= it.length() || it.isNull(last) }) last--
         }
         if (last < 0) return null
         loadArr?.let { la0 -> for (i in 0 until minOf(n, la0.length())) if (!la0.isNull(i)) raw["Last"]!![i] = la0.getDouble(i) }
@@ -1230,6 +1240,7 @@ object Extras {
         // Letzter Messwert von heute, oder (kurz nach Mitternacht, wenn die Daten hinterherhinken) von gestern: dann beide Tage der Prognose nutzen
         val lastDay = Instant.ofEpochSecond(s.t.last()).atZone(berlin).toLocalDate()
         if (lastDay != today && lastDay != today.minusDays(1)) { mixDiag = "Messreihe weder von heute noch von gestern"; return@withContext s }
+        if (lastDay != today && java.time.ZonedDateTime.now(berlin).hour >= 3) { mixDiag = "Keine heutigen Messwerte"; return@withContext s }
         val days = if (lastDay == today) listOf(today) else listOf(today.minusDays(1), today)
         mixDiag = "Fortschreibung läuft …"
         val e = try { extendToNow(s, days) } catch (ex: Exception) { mixDiag = "Fehler: " + ex.javaClass.simpleName + " " + (ex.message ?: ""); s }
@@ -1281,9 +1292,9 @@ object Extras {
             return x
         }
         var s = when (range) {
-            // Nur kurz nach Mitternacht hat Energy-Charts für heute noch keine brauchbaren Daten: dann gestern zeigen. Sonst nie den Vortag als "aktuell" ausgeben.
+            // Ohne vollständige Daten für heute den letzten vollständigen Tag zeigen; die Karte nennt dann Datum und Stand, nie "aktuell".
             0 -> fresh(today, today, 96)
-                ?: (if (java.time.ZonedDateTime.now(berlin).hour < 3) fetch(today.minusDays(1), today.minusDays(1), 96) else null)
+                ?: (1L..2L).firstNotNullOfOrNull { d -> try { fetch(today.minusDays(d), today.minusDays(d), 96) } catch (e: Exception) { mixErr = (e.message ?: e.javaClass.simpleName).take(90); null } }
             1 -> fresh(today.minusDays(6), today, 168)
             // Nur für die Netzlast-Karte: ohne Handelsdaten, eine einzige Abfrage
             11 -> fresh(today.minusDays(6), today, 168, withTrade = false)

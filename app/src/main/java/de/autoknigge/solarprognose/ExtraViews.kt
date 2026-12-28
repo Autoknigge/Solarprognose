@@ -604,7 +604,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
             }
         }
         if (series == null) {
-            Text(if (failed) "Daten gerade nicht erreichbar." + (if (Extras.mixErr.isNotEmpty()) " (" + Extras.mixErr + ")" else "") else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
+            Text(if (failed) "Die Daten der Netzbetreiber sind gerade unvollständig oder nicht erreichbar." else "Lade Daten …", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard
         }
         val n = series.t.size
@@ -619,7 +619,7 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         val first = fmt(series.t[0], false)
         val lastT = series.t[n - 1]
         val head = if (s != null) {
-            (if (series.estFrom in 0..s) "Jetzt (vorläufig) " else if (s >= n - 1 && range != 2) (if (range == 0 && series.estFrom < 0 && (System.currentTimeMillis() / 1000 - lastT) > 4500L) "Aktuell (Quelle ca. " + String.format(Locale.GERMANY, "%.1f", (System.currentTimeMillis() / 1000 - lastT) / 3600.0) + " Std. verzögert) " else "Aktuell ") else "") + fmt(series.t[s.coerceIn(0, n - 1)], range != 2)
+            (if (series.estFrom in 0..s) "Jetzt (vorläufig) " else if (s >= n - 1 && range != 2) (if (range == 0 && series.estFrom < 0 && (System.currentTimeMillis() / 1000 - lastT) > 4500L) (if (Instant.ofEpochSecond(lastT).atZone(zone).toLocalDate() != java.time.LocalDate.now(zone)) "Stand " else "Aktuell (Quelle ca. " + String.format(Locale.GERMANY, "%.1f", (System.currentTimeMillis() / 1000 - lastT) / 3600.0) + " Std. verzögert) ") else "Aktuell ") else "") + fmt(series.t[s.coerceIn(0, n - 1)], range != 2)
         } else when (range) {
             0 -> "Heute bis " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(lastT + 900).atZone(zone).hour, Instant.ofEpochSecond(lastT + 900).atZone(zone).minute)
             else -> "Durchschnitt $first bis ${fmt(lastT, false)}"
@@ -628,6 +628,8 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         fun mixAt(key: String): Double = series.v[key]?.let { a -> if (s != null) a[s.coerceIn(0, n - 1)] else a.average() } ?: 0.0
         val lastKnown = series.v["Last"]?.let { mixAt("Last") }?.takeIf { it > 1000.0 }?.let { it + mixAt("PumpLaden") + mixAt("BattLaden") }
         Text(head + "", fontSize = 12.sp, color = LocalMuted.current)
+        if (range == 0 && series.estFrom < 0 && Instant.ofEpochSecond(lastT).atZone(zone).toLocalDate() != java.time.LocalDate.now(zone))
+            Text("Für heute noch keine vollständigen Daten der Netzbetreiber. Letzter Stand: " + fmt(lastT, true), fontSize = 12.sp, color = Color(0xFFE3B341), lineHeight = 15.sp)
         lastKnown?.let { lastMw ->
             val scale = maxOf(lastMw, prod)
             val lf = (lastMw / scale).toFloat().coerceIn(0.02f, 1f)
@@ -939,7 +941,7 @@ fun GridNowCard(m: MixSeries) {
     val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
     SectionCard(
         title = "Anteil am Strombedarf",
-        trailing = { Text(String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""), fontSize = 12.sp, color = Color(0xFFD4E3D2)) },
+        trailing = { Text((if (z.toLocalDate() != java.time.LocalDate.now(zone)) String.format(Locale.GERMANY, "%02d.%02d. ", z.dayOfMonth, z.monthValue) else "") + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""), fontSize = 12.sp, color = Color(0xFFD4E3D2)) },
         tile3d = true, bg = Color(0xFF24704F), borderColor = Color(0xFFE6C464), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFD4E3D2)
     ) {
         listOf(
