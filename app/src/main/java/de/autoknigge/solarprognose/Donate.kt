@@ -171,8 +171,8 @@ fun DonateCard() {
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(name, color = Color(0xFFE9DDB8), fontSize = 11.sp, maxLines = 1)
-                            Text(price, color = Color(0xFFF0C95A), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(name, color = Color(0xFFE9DDB8), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+                            Text(price, color = Color(0xFFF0C95A), fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
