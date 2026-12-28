@@ -836,7 +836,7 @@ object Extras {
         val la = loadArr
         if (la != null) {
             var li = -1
-            for (i in minOf(n, la.length()) - 1 downTo 0) {
+            for (i in minOf(last + 1, la.length()) - 1 downTo 0) {
                 if (!la.isNull(i) && la.getDouble(i) > 1000.0) { li = i; break }
             }
             if (li >= 0) {

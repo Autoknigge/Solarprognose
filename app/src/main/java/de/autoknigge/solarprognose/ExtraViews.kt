@@ -824,12 +824,17 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
         }
         // Vorläufige Zeit: nur Solar, Wind und Last kommen aus der Prognose, alles andere ist der letzte Messwert (mit * gekennzeichnet)
         val vorlaeufig = s != null && series.estFrom in 1..s
+        // Tag-Ansicht: Anteile je Energieträger ausblenden, wenn der Stand älter als 6 Stunden ist
+        val veraltet = range == 0 && System.currentTimeMillis() / 1000 - lastT > 6 * 3600L
+        if (veraltet) Text("Anteile je Energieträger ausgeblendet: Daten älter als 6 Stunden.", fontSize = 12.sp, color = LocalMuted.current, modifier = Modifier.padding(top = 8.dp))
+        else {
         Text("Energieträger mit Anteil an der Erzeugung", fontSize = 12.sp, color = LocalMuted.current, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
         MIX_GROUPS_UI.forEach {
             val alt = if (vorlaeufig && it != "Wind" && it != "Solar") "*" else ""
             if (it == "Pumpspeicher") storage(it + alt, it, "PumpLaden", colors[it] ?: Color.Gray)
             else if (it == "Batterie") storage("Akkuspeicher" + alt, it, "BattLaden", colors[it] ?: Color.Gray)
             else bar(it, it + alt)
+        }
         }
         var showLuecke by remember { mutableStateOf(false) }
         if (series.hasTrade) {
@@ -937,6 +942,8 @@ fun GridNowCard(m: MixSeries) {
     val ren = m.renShare
     val wind = m.windShare
     if (solar == null || ren == null) return
+    // Älter als 6 Stunden: Karte ausblenden
+    if (System.currentTimeMillis() / 1000 - m.shareT > 6 * 3600L) return
     val zone = ZoneId.of("Europe/Berlin")
     val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
     SectionCard(
