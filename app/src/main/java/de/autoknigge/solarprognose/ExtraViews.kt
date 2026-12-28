@@ -942,24 +942,33 @@ fun GridNowCard(m: MixSeries) {
     val ren = m.renShare
     val wind = m.windShare
     if (solar == null || ren == null) return
-    // Älter als 6 Stunden: Karte ausblenden
-    if (System.currentTimeMillis() / 1000 - m.shareT > 6 * 3600L) return
     val zone = ZoneId.of("Europe/Berlin")
-    val z = Instant.ofEpochSecond(m.shareT).atZone(zone)
+    val jetzt = System.currentTimeMillis() / 1000
+    fun veraltet(ts: Long) = jetzt - ts > 6 * 3600L
+    fun stand(ts: Long): String {
+        val z = Instant.ofEpochSecond(ts).atZone(zone)
+        return (if (z.toLocalDate() != java.time.LocalDate.now(zone)) String.format(Locale.GERMANY, "%02d.%02d. ", z.dayOfMonth, z.monthValue) else "") +
+            String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute)
+    }
+    val neuester = maxOf(m.shareT, m.solarT, m.windT)
     SectionCard(
         title = "Anteil am Strombedarf",
-        trailing = { Text((if (z.toLocalDate() != java.time.LocalDate.now(zone)) String.format(Locale.GERMANY, "%02d.%02d. ", z.dayOfMonth, z.monthValue) else "") + String.format(Locale.GERMANY, "%02d:%02d Uhr", z.hour, z.minute) + (if (m.estFrom in 0 until m.t.size && m.shareT >= m.t[m.estFrom]) " (vorläufig)" else ""), fontSize = 12.sp, color = Color(0xFFD4E3D2)) },
+        trailing = { if (!veraltet(neuester)) Text(stand(neuester) + (if (m.estFrom in 0 until m.t.size && neuester >= m.t[m.estFrom]) " (vorläufig)" else ""), fontSize = 12.sp, color = Color(0xFFD4E3D2)) },
         tile3d = true, bg = Color(0xFF24704F), borderColor = Color(0xFFE6C464), inkColor = Color(0xFFFFF1CC), mutedColor = Color(0xFFD4E3D2)
     ) {
         listOf(
-            Triple("Solarstrom", solar, Color(0xFFF5C84A)),
-            Triple("Windstrom", wind, Color(0xFF6FA8FF)),
-            Triple("Erneuerbare gesamt", ren, Color(0xFF8BE3A8))
-        ).filter { it.second != null }.forEach { (label, pctN, col) ->
-            val pct = pctN ?: 0.0
-            Column {
+            Triple("Solarstrom", solar to m.solarT, Color(0xFFF5C84A)),
+            Triple("Windstrom", wind to m.windT, Color(0xFF6FA8FF)),
+            Triple("Erneuerbare gesamt", ren to m.shareT, Color(0xFF8BE3A8))
+        ).filter { it.second.first != null }.forEach { (label, wert, col) ->
+            val pct = wert.first ?: 0.0
+            val ts = wert.second
+            if (veraltet(ts)) Column {
+                Text(label, fontSize = 13.sp, color = LocalInk.current)
+                Text("Keine aktuellen Daten, letzter Stand: " + stand(ts), fontSize = 12.sp, color = LocalMuted.current, lineHeight = 16.sp)
+            } else Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
-                    Text(label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(1f))
+                    Text(if (neuester - ts > 3600L) "$label (${stand(ts)})" else label, fontSize = 13.sp, color = LocalInk.current, modifier = Modifier.weight(1f))
                     Text(Calc.fmt1(pct), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = col)
                     Text(" %", fontSize = 13.sp, color = LocalMuted.current, modifier = Modifier.padding(bottom = 4.dp))
                 }
@@ -978,7 +987,7 @@ fun GridNowCard(m: MixSeries) {
                 }
             }
         }
-        if (ren > 100.0) Text("Über 100 %: Es wird mehr erneuerbarer Strom erzeugt als gerade verbraucht wird.", fontSize = 11.sp, color = LocalInk.current, lineHeight = 15.sp)
+        if (ren > 100.0 && !veraltet(m.shareT)) Text("Über 100 %: Es wird mehr erneuerbarer Strom erzeugt als gerade verbraucht wird.", fontSize = 11.sp, color = LocalInk.current, lineHeight = 15.sp)
     }
 }
 

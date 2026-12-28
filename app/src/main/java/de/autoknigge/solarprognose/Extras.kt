@@ -34,7 +34,9 @@ class MixSeries(
     /** Quelle von Import/Export: "physikalisch" (cbpf), "Handel" (cbet, Rückfall) oder "" (nur Gesamtzeile aus public_power). */
     val tradeSrc: String = "",
     /** Anteil von Windstrom am aktuellen Strombedarf (%). */
-    val windShare: Double? = null
+    val windShare: Double? = null,
+    // eigener Stand je Anteil, falls Solar oder Wind später gemeldet wird
+    val solarT: Long = shareT, val windT: Long = shareT
 )
 
 enum class WeatherKind { Sun, SunCloud, Cloud, Rain, Snow, Hail, Thunder, Storm }
@@ -842,7 +844,26 @@ object Extras {
         var windShare: Double? = null
         var shareT = 0L
         val la = loadArr
+        var solarT = 0L
+        var windT = 0L
+        var solarEinzeln: Double? = null
+        var windEinzeln: Double? = null
         if (la != null) {
+            // Solar und Wind unabhängig voneinander: jeweils der letzte Zeitpunkt, an dem diese Quelle und die Last gemeldet sind
+            fun einzeln(art: String): Pair<Double, Long>? {
+                val reihen = (0 until types.length()).map { types.getJSONObject(it) }
+                    .filter { val name = it.optString("name").lowercase(); if (art == "solar") name == "solar" else name.contains("wind") }
+                    .mapNotNull { it.optJSONArray("data") }
+                if (reihen.isEmpty()) return null
+                for (i in minOf(n, la.length()) - 1 downTo 0) {
+                    if (la.isNull(i) || la.getDouble(i) <= 1000.0) continue
+                    if (reihen.any { i >= it.length() || it.isNull(i) }) continue
+                    return reihen.sumOf { maxOf(0.0, it.getDouble(i)) } / la.getDouble(i) * 100.0 to t.getLong(i)
+                }
+                return null
+            }
+            einzeln("solar")?.let { solarEinzeln = it.first; solarT = it.second }
+            einzeln("wind")?.let { windEinzeln = it.first; windT = it.second }
             var li = -1
             for (i in minOf(last + 1, la.length()) - 1 downTo 0) {
                 if (!la.isNull(i) && la.getDouble(i) > 1000.0) { li = i; break }
@@ -857,8 +878,9 @@ object Extras {
                 shareT = t.getLong(li)
             }
         }
-        return MixSeries(times, out, haveTrade || cbet != null, solarShare, renShare, shareT, -1,
-            if (carried && tradeSrc.isNotEmpty()) "$tradeSrc, jüngste Werte fortgeschrieben" else tradeSrc, windShare)
+        return MixSeries(times, out, haveTrade || cbet != null, solarEinzeln ?: solarShare, renShare, shareT, -1,
+            if (carried && tradeSrc.isNotEmpty()) "$tradeSrc, jüngste Werte fortgeschrieben" else tradeSrc, windEinzeln ?: windShare,
+            if (solarEinzeln != null) solarT else shareT, if (windEinzeln != null) windT else shareT)
     }
 
     /** Grenzüberschreitender Handel je Land (GW), als MW: je Zeitpunkt [Summe der Einfuhren, Summe der Ausfuhren]. */
@@ -1220,6 +1242,8 @@ object Extras {
         var rShare = s.renShare
         var wShare = s.windShare
         var sT = s.shareT
+        var soT = s.solarT
+        var wiT = s.windT
         val mi = s.t.indexOf(s.shareT)
         val lastI = n + add - 1
         var load: Double? = at(loadFc, t2[lastI])?.takeIf { it > 1000.0 }
@@ -1231,14 +1255,16 @@ object Extras {
             wShare = g("Wind") / load * 100.0
             rShare = (g("Solar") + g("Wind") + g("Biomasse") + g("Wasserkraft")) / load * 100.0
             sT = t2[lastI]
+            soT = t2[lastI]
+            wiT = t2[lastI]
         }
         // Direkt aus der Energy-Charts-Prognose (Anteil an der prognostizierten Last), wenn verfügbar
         renShareAt(t2[lastI])?.let { (rs, ss) ->
             rShare = rs
-            if (ss != null) sShare = ss
+            if (ss != null) { sShare = ss; soT = t2[lastI] }
             sT = t2[lastI]
         }
-        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc, wShare)
+        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc, wShare, soT, wiT)
     }
 
     /** Ergänzt die Tagesreihe um vorläufige Punkte bis jetzt (Prognosen); dauert länger und kommt deshalb nach der Grundansicht. */
