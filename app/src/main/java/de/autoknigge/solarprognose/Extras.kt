@@ -776,7 +776,15 @@ object Extras {
                 if (ty.optString("name").lowercase().contains("wind")) ty.optJSONArray("data")?.let { pflicht.add(it) }
             }
             loadArr?.let { pflicht.add(it) }
-            while (last >= 0 && pflicht.any { last >= it.length() || it.isNull(last) }) last--
+            // Solar ebenfalls Pflicht, aber nur tagsüber (9 bis 16 Uhr), damit fehlende Nachtwerte nichts abschneiden
+            var solar: org.json.JSONArray? = null
+            for (k in 0 until types.length()) {
+                val ty = types.getJSONObject(k)
+                if (ty.optString("name").lowercase() == "solar") solar = ty.optJSONArray("data")
+            }
+            fun fehlt(a: org.json.JSONArray, i: Int) = i >= a.length() || a.isNull(i)
+            fun tag(i: Int) = Instant.ofEpochSecond(t.getLong(i)).atZone(berlin).hour in 9..15
+            while (last >= 0 && (pflicht.any { fehlt(it, last) } || (tag(last) && solar?.let { fehlt(it, last) } == true))) last--
         }
         if (last < 0) return null
         loadArr?.let { la0 -> for (i in 0 until minOf(n, la0.length())) if (!la0.isNull(i)) raw["Last"]!![i] = la0.getDouble(i) }
