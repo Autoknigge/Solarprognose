@@ -1379,6 +1379,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                             for ((s0, s1) in bands.sortedBy { it.first }) { if (s0 > prev) segs.add(prev to s0); prev = maxOf(prev, s1) }
                             if (prev < n) segs.add(prev to n.toFloat())
                             val mp = android.graphics.Paint().apply { isAntiAlias = true; textSize = 17.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER }
+                            val pp = android.graphics.Paint().apply { isAntiAlias = true; textSize = 10.sp.toPx(); color = 0xFFD8D8D8.toInt(); textAlign = android.graphics.Paint.Align.LEFT }
                             for ((x0, x1) in segs) {
                                 if (x1 - x0 < 5f) continue
                                 val mid = (x0 + x1) / 2f
@@ -1388,6 +1389,9 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                                 } catch (e: Exception) { continue }
                                 val age = ((epochDays - 10962.7597) % 29.530588 + 29.530588) % 29.530588  // Tage seit Neumond (6.1.2000 18:14 UTC)
                                 nc.drawText(moons[((age / 29.530588 * 8) + 0.5).toInt() % 8], mid * cw, r0 + 24.dp.toPx(), mp)
+                                // Beleuchteter Anteil der Mondscheibe, Pfeil: ↑ zunehmend, ↓ abnehmend
+                                val hell = (1.0 - kotlin.math.cos(2.0 * Math.PI * age / 29.530588)) / 2.0 * 100.0
+                                nc.drawText(Calc.fmt0(hell) + " %" + (if (age < 29.530588 / 2) " ↑" else " ↓"), mid * cw + 13.dp.toPx(), r0 + 22.dp.toPx(), pp)
                             }
                         }
                         snow.forEach { badge("❄️", it, iy) }
@@ -1416,6 +1420,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                         drawPath(tl, Color(0xCC000000), style = Stroke(width = 4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                         drawPath(tl, Color(0xFFFFF1CC), style = Stroke(width = 2.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
                         val tPaint = paint(0xFFFFC24A.toInt(), 12f, true)
+                        val belegt = ArrayList<androidx.compose.ui.geometry.Rect>()
                         fun tLabel(txt: String, x0: Float, y: Float) {
                             val x = x0.coerceIn(20.dp.toPx(), w - 20.dp.toPx())
                             tPaint.style = android.graphics.Paint.Style.FILL; tPaint.textSize = 14.sp.toPx(); tPaint.color = 0xFFFFE9A0.toInt()
@@ -1423,6 +1428,10 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                             val ph = 10.dp.toPx(); val pv = 11.dp.toPx()
                             val tl0 = Offset(x - tw / 2 - ph / 2, y - pv - 4.dp.toPx())
                             val sz = Size(tw + ph, pv + 8.dp.toPx())
+                            // Überlappende Schilder (z. B. Tiefstwert um 23 und 0 Uhr) nur einmal zeichnen
+                            val feld = androidx.compose.ui.geometry.Rect(tl0, sz)
+                            if (belegt.any { it.overlaps(feld) }) return
+                            belegt.add(feld)
                             drawRoundRect(Color(0xE6140F04), tl0, sz, androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
                             drawRoundRect(Color(0xFFE6C464), tl0, sz, androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = Stroke(1.2.dp.toPx()))
                             nc.drawText(txt, x, y + 1.dp.toPx(), tPaint)
@@ -1533,7 +1542,7 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                 var t = Math.ceil(tLoAll / st) * st
                 while (t <= tHiAll) {
                     val y = r0 + rh * 0.92f - ((t - tLoAll) / span * rh * 0.84f).toFloat()
-                    tempText(Calc.fmt0(t) + "°", 4.dp.toPx(), y + 4.dp.toPx())
+                    tempText(Calc.fmt0(t + 0.0) + "°", 4.dp.toPx(), y + 4.dp.toPx())
                     t += st
                 }
                 nc.save()
