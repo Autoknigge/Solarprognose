@@ -1388,10 +1388,13 @@ fun ProfileCard(d: ProfileData?, failed: Boolean, lat: Double, lon: Double, temp
                                     java.time.LocalDateTime.parse(d.time[idx] + (if (d.time[idx].length == 13) ":00" else "")).atZone(zid).toEpochSecond() / 86400.0
                                 } catch (e: Exception) { continue }
                                 val age = ((epochDays - 10962.7597) % 29.530588 + 29.530588) % 29.530588  // Tage seit Neumond (6.1.2000 18:14 UTC)
-                                nc.drawText(moons[((age / 29.530588 * 8) + 0.5).toInt() % 8], mid * cw, r0 + 24.dp.toPx(), mp)
+                                // Mond ein paar mm rechts neben die Tagestrennlinie (0 Uhr) setzen, sonst Nachtmitte
+                                val null0 = (x0.toInt()..minOf(x1.toInt(), n - 1)).firstOrNull { it > 0 && d.time[it].substring(11, 13) == "00" }
+                                val mondX = if (null0 != null) null0 * cw + 24.dp.toPx() else mid * cw
+                                nc.drawText(moons[((age / 29.530588 * 8) + 0.5).toInt() % 8], mondX, r0 + 24.dp.toPx(), mp)
                                 // Beleuchteter Anteil der Mondscheibe, Pfeil: ↑ zunehmend, ↓ abnehmend
                                 val hell = (1.0 - kotlin.math.cos(2.0 * Math.PI * age / 29.530588)) / 2.0 * 100.0
-                                nc.drawText(Calc.fmt0(hell) + " %" + (if (age < 29.530588 / 2) " ↑" else " ↓"), mid * cw + 13.dp.toPx(), r0 + 22.dp.toPx(), pp)
+                                nc.drawText(Calc.fmt0(hell) + " %" + (if (age < 29.530588 / 2) " ↑" else " ↓"), mondX + 13.dp.toPx(), r0 + 22.dp.toPx(), pp)
                             }
                         }
                         snow.forEach { badge("❄️", it, iy) }
