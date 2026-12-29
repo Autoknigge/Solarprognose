@@ -338,20 +338,46 @@ function ecPlan(endpoint, url) {
 }
 
 // Dauerhafter Speicher (KV): überall gleich sichtbar, anders als der Zwischenspeicher je Rechenzentrum. Optional.
+// Alle Reihen liegen gebündelt in je EINEM Eintrag (ec = Energy-Charts, xb = Grenzflüsse): ein Hintergrundlauf kostet so nur einen Schreibvorgang
+// (kostenloser Tarif: 1000 pro Tag). Geschrieben wird nur von den Hintergrundläufen (kvFlush), Anfragen lesen höchstens.
+const BUNDLES = {};
+const bundleName = (key) => (key.startsWith("xb:") ? "xb" : "ec");
+async function bundleLoad(env, name, force) {
+  const m = BUNDLES[name];
+  if (!force && m && Date.now() - m.loaded < 20000) return m.data;
+  let data = m ? m.data : {};
+  if (env && env.CACHE) {
+    try {
+      const txt = await env.CACHE.get("bundle:" + name, "text");
+      data = txt ? JSON.parse(txt) : {};
+    } catch (e) {
+      // KV nicht erreichbar (z. B. Tageslimit): mit dem Stand im Arbeitsspeicher weitermachen
+    }
+  }
+  BUNDLES[name] = { data, loaded: Date.now(), dirty: m ? m.dirty : false };
+  return data;
+}
 async function kvRead(env, key) {
   if (!env || !env.CACHE) return null;
-  try {
-    const r = await env.CACHE.getWithMetadata(key, "text");
-    if (!r || r.value == null) return null;
-    return { text: r.value, t: (r.metadata && r.metadata.t) || 0 };
-  } catch (e) {
-    return null;
-  }
+  const e = (await bundleLoad(env, bundleName(key), false))[key];
+  return e ? { text: e.v, t: e.t || 0 } : null;
 }
 async function kvWrite(env, key, text) {
   if (!env || !env.CACHE) return;
+  const name = bundleName(key);
+  const data = await bundleLoad(env, name, false);
+  data[key] = { t: Date.now(), v: text };
+  BUNDLES[name].dirty = true;
+}
+// Schreibt das Bündel einmal (nur wenn sich etwas geändert hat); Einträge älter als 24 h fallen heraus
+async function kvFlush(env, name) {
+  const m = BUNDLES[name];
+  if (!env || !env.CACHE || !m || !m.dirty) return;
+  const lim = Date.now() - 86400000;
+  for (const k of Object.keys(m.data)) if ((m.data[k].t || 0) < lim) delete m.data[k];
   try {
-    await env.CACHE.put(key, text, { expirationTtl: 86400, metadata: { t: Date.now() } });
+    await env.CACHE.put("bundle:" + name, JSON.stringify(m.data), { expirationTtl: 86400 });
+    m.dirty = false;
   } catch (e) {}
 }
 
@@ -366,7 +392,6 @@ async function ec(endpoint, url, env, ctx) {
   }
   const res = await cached(ctx, plan.key, plan.ttl, async () => {
     const up = await ecUpstream(plan.upstream);
-    if (up.text) ctx.waitUntil(kvWrite(env, plan.key, up.text));
     // Fällt der Anbieter aus, lieber veraltete Daten als nichts
     // ... aber nur begrenzt: Live-Reihen (heutiger Tag) höchstens 3 Stunden alt, sonst Fehler melden, damit die App direkt abruft
     if (up.error && kv && (!plan.live || Date.now() - kv.t < 3 * 3600 * 1000)) return { text: kv.text };
@@ -432,8 +457,9 @@ async function fcnow(url, env, ctx) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function warm(env) {
   if (!env.CACHE) return;
+  await bundleLoad(env, "ec", true);
   const gap = env.WARM_GAP_MS !== undefined ? Number(env.WARM_GAP_MS) : 20000;
-  // KV erlaubt im kostenlosen Tarif nur 1000 Schreibvorgänge am Tag (Stand 29.12.: schon um 10:35 Uhr 50 % verbraucht): Live-Reihen höchstens alle 20 Minuten, Prognosen alle 40-50, keine Sperr-Einträge
+  // KV erlaubt im kostenlosen Tarif nur 1000 Schreibvorgänge am Tag (Stand 29.12.: schon um 10:35 Uhr 50 % verbraucht): darum ein gebündelter Eintrag je Lauf; Live-Reihen alle 10 Minuten, Prognosen alle 30
   const today = berlinDate(0);
   const yesterday = berlinDate(-1);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false }).format(new Date()));
@@ -445,18 +471,18 @@ async function warm(env) {
     return { ep, u };
   };
   for (const [s, e] of days) {
-    jobs.push({ ...mk("public_power", { start: s, end: e }), minAge: 900 });
-    jobs.push({ ...mk("cbpf", { start: s, end: e }), minAge: 900 });
+    jobs.push({ ...mk("public_power", { start: s, end: e }), minAge: 540 });
+    jobs.push({ ...mk("cbpf", { start: s, end: e }), minAge: 540 });
   }
   for (const t of ["solar", "wind_onshore", "wind_offshore", "load"]) {
     // Dieselben Abfragen wie /fcnow (Day-Ahead, Ende einen Tag später), damit die App sie aus dem Speicher bekommt
     const fcDays = hour < 6 ? [[today, today], [yesterday, today]] : [[today, today]];
     for (const [s, e] of fcDays) {
       const e1 = new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
-      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 2400 });
+      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 1700 });
     }
   }
-  jobs.push({ ...mk("ren_share_forecast", {}), minAge: 3000 });
+  jobs.push({ ...mk("ren_share_forecast", {}), minAge: 1700 });
   let first = true;
   for (const j of jobs) {
     const plan = ecPlan(j.ep, j.u);
@@ -468,6 +494,7 @@ async function warm(env) {
     const up = await ecUpstream(plan.upstream);
     if (up.text) await kvWrite(env, plan.key, up.text);
   }
+  await kvFlush(env, "ec");
 }
 
 async function search(url, env, ctx) {
@@ -560,10 +587,11 @@ async function xbCompute(env, phys) {
 // Je Lauf höchstens eine der beiden Reihen (44 Abrufe in einem Lauf würden das Limit von 50 Unterabfragen sprengen).
 async function warmXb(env) {
   if (!env.CACHE || !env.ENTSOE_TOKEN) return;
+  await bundleLoad(env, "xb", true);
   const plan = await kvRead(env, "xb:plan");
   const phys = await kvRead(env, "xb:phys");
   const planOld = !plan || Date.now() - plan.t > 3000 * 1000;
-  const physOld = !phys || Date.now() - phys.t > 900 * 1000;
+  const physOld = !phys || Date.now() - phys.t > 1140 * 1000;
   // Fehlt der Fahrplan oder ist er alt, kommt er zuerst (selten); sonst die gemessenen Flüsse
   if (planOld && (!plan || !physOld || Date.now() - phys.t < 1500 * 1000)) {
     const r = await xbCompute(env, false);
@@ -575,6 +603,7 @@ async function warmXb(env) {
       await xbStatUpdate(env, plan, r);
     }
   }
+  await kvFlush(env, "xb");
 }
 
 // Abweichungsstatistik: Netto (Import - Export) laut Fahrplan gegenüber dem später gemessenen Fluss, je Stunde, letzte 7 Tage.
@@ -616,7 +645,6 @@ async function xb(url, env, ctx) {
     const kv = await kvRead(env, key);
     if (kv && Date.now() - kv.t < maxAgeS * 1000) return JSON.parse(kv.text);
     const r = await xbCompute(env, phys);
-    if (r) ctx.waitUntil(kvWrite(env, key, JSON.stringify(r)));
     return r || (kv ? JSON.parse(kv.text) : null);
   }
   const [plan, phys] = await Promise.all([get("xb:plan", false, 7200), get("xb:phys", true, 2400)]);
