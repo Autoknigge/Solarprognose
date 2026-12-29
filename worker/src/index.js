@@ -591,7 +591,7 @@ async function warmXb(env) {
   const plan = await kvRead(env, "xb:plan");
   const phys = await kvRead(env, "xb:phys");
   const planOld = !plan || Date.now() - plan.t > 3000 * 1000;
-  const physOld = !phys || Date.now() - phys.t > 1140 * 1000;
+  const physOld = !phys || Date.now() - phys.t > 540 * 1000;
   // Fehlt der Fahrplan oder ist er alt, kommt er zuerst (selten); sonst die gemessenen Flüsse
   if (planOld && (!plan || !physOld || Date.now() - phys.t < 1500 * 1000)) {
     const r = await xbCompute(env, false);
