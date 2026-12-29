@@ -433,7 +433,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function warm(env) {
   if (!env.CACHE) return;
   const gap = env.WARM_GAP_MS !== undefined ? Number(env.WARM_GAP_MS) : 20000;
-  // KV erlaubt im kostenlosen Tarif nur 1000 Schreibvorgänge am Tag: Live-Reihen höchstens alle 10 Minuten, Prognosen alle 30, keine Sperr-Einträge
+  // KV erlaubt im kostenlosen Tarif nur 1000 Schreibvorgänge am Tag (Stand 29.12.: schon um 10:35 Uhr 50 % verbraucht): Live-Reihen höchstens alle 20 Minuten, Prognosen alle 40-50, keine Sperr-Einträge
   const today = berlinDate(0);
   const yesterday = berlinDate(-1);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false }).format(new Date()));
@@ -445,18 +445,18 @@ async function warm(env) {
     return { ep, u };
   };
   for (const [s, e] of days) {
-    jobs.push({ ...mk("public_power", { start: s, end: e }), minAge: 360 });
-    jobs.push({ ...mk("cbpf", { start: s, end: e }), minAge: 360 });
+    jobs.push({ ...mk("public_power", { start: s, end: e }), minAge: 900 });
+    jobs.push({ ...mk("cbpf", { start: s, end: e }), minAge: 900 });
   }
   for (const t of ["solar", "wind_onshore", "wind_offshore", "load"]) {
     // Dieselben Abfragen wie /fcnow (Day-Ahead, Ende einen Tag später), damit die App sie aus dem Speicher bekommt
     const fcDays = hour < 6 ? [[today, today], [yesterday, today]] : [[today, today]];
     for (const [s, e] of fcDays) {
       const e1 = new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
-      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 1140 });
+      jobs.push({ ...mk("public_power_forecast", { start: s, end: e1, production_type: t, ftype: "day-ahead" }), minAge: 2400 });
     }
   }
-  jobs.push({ ...mk("ren_share_forecast", {}), minAge: 1500 });
+  jobs.push({ ...mk("ren_share_forecast", {}), minAge: 3000 });
   let first = true;
   for (const j of jobs) {
     const plan = ecPlan(j.ep, j.u);
@@ -563,7 +563,7 @@ async function warmXb(env) {
   const plan = await kvRead(env, "xb:plan");
   const phys = await kvRead(env, "xb:phys");
   const planOld = !plan || Date.now() - plan.t > 3000 * 1000;
-  const physOld = !phys || Date.now() - phys.t > 480 * 1000;
+  const physOld = !phys || Date.now() - phys.t > 900 * 1000;
   // Fehlt der Fahrplan oder ist er alt, kommt er zuerst (selten); sonst die gemessenen Flüsse
   if (planOld && (!plan || !physOld || Date.now() - phys.t < 1500 * 1000)) {
     const r = await xbCompute(env, false);
