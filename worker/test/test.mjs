@@ -201,10 +201,11 @@ const envAlt = { ...env, ENTSOE_TOKEN: "T", CACHE: {
   async get(k) { return plain.get(k) ?? null; },
   async put(k, v) { plain.set(k, v); },
 }, WARM_GAP_MS: "0" };
-await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 10) }, envAlt, ctx);
-assert.equal(awCalls, 0, "außerhalb von :00, :20 und :40 kein aWATTar-Abruf");
-await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 40) }, envAlt, ctx);
-assert.equal(awCalls, 1);
+const awCron = "0,5,10,15 11,12 * * *";
+await worker.scheduled({ cron: awCron, scheduledTime: Date.UTC(2026, 11, 30, 11, 0) }, envAlt, ctx);
+assert.equal(awCalls, 0, "12 Uhr deutscher Zeit: kein Abruf");
+await worker.scheduled({ cron: awCron, scheduledTime: Date.UTC(2026, 11, 30, 12, 5) }, envAlt, ctx);
+assert.equal(awCalls, 1, "13:05 Uhr: Abruf");
 store.clear();
 r = await call("/prices?bzn=DE-LU", { "x-app-token": "geheim" }, envAlt);
 assert.equal(r.status, 200);

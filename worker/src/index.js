@@ -408,8 +408,8 @@ async function ec(endpoint, url, env, ctx) {
 
 // ---------- Ersatzquellen, falls Energy-Charts ausfällt ----------
 
-// aWATTar (Börsenpreise, Fair Use: 100 Abfragen am Tag): abgerufen wird NUR vom Hintergrundlauf alle 20 Minuten
-// (72 am Tag), nie durch Anfragen der App. Gespeichert wird nur, wenn sich die Antwort geändert hat.
+// aWATTar (Börsenpreise, Fair Use: 100 Abfragen am Tag): abgerufen wird NUR vom Hintergrundlauf um 13:00, 13:05,
+// 13:10 und 13:15 deutscher Zeit (4 am Tag), nie durch Anfragen der App. Gespeichert wird nur, wenn sich die Antwort geändert hat.
 async function warmAwattar(env) {
   if (!env.CACHE) return;
   const from = berlinMidnight(berlinDate(-2)) * 1000;
@@ -785,12 +785,11 @@ async function xb(url, env, ctx) {
 export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
-    if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
-    else {
-      // aWATTar alle 20 Minuten (72 Abfragen am Tag)
-      if (event && event.scheduledTime && new Date(event.scheduledTime).getUTCMinutes() % 20 === 0) await warmAwattar(env);
-      await warm(env);
-    }
+    if (event && event.cron === "0,5,10,15 11,12 * * *") {
+      const h = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date(event.scheduledTime));
+      if (h === "13") await warmAwattar(env);
+    } else if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
+    else await warm(env);
   },
   async fetch(request, env, ctx) {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
