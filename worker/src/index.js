@@ -389,9 +389,28 @@ async function kvFlush(env, name) {
   } catch (e) {}
 }
 
+// Ein Tag, ausgeschnitten aus der bereitliegenden Wochenreihe (spart den langsamen Abruf bei ENTSO-E)
+async function daySlice(env, plan) {
+  if (plan.start !== plan.end || plan.end !== berlinDate(0)) return null;
+  const week = await kvRead(env, `https://cache.invalid/ec/public_power/${berlinDate(-6)}/${plan.end}/fill`);
+  if (!week || Date.now() - week.t > 3600 * 1000) return null;
+  const o = JSON.parse(week.text);
+  const from = berlinMidnight(plan.start);
+  const i = o.unix_seconds.findIndex((t) => t >= from);
+  if (i < 0) return null;
+  o.unix_seconds = o.unix_seconds.slice(i);
+  for (const x of o.production_types) x.data = x.data.slice(i);
+  if (o.forecast_from) o.forecast_from = Math.max(o.forecast_from, from);
+  return JSON.stringify(o);
+}
+
 async function ec(endpoint, url, env, ctx) {
   const plan = ecPlan(endpoint, url);
   if (plan.error) return plan.error;
+  if (plan.fill) {
+    const day = await daySlice(env, plan);
+    if (day) return new Response(day, { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=300" } });
+  }
   // Frische je Art: Live-Reihen werden im Hintergrund alle 5 Minuten erneuert, Prognosen alle 30
   const kv = await kvRead(env, plan.key);
   const window = plan.fill ? 3600 : plan.live ? 900 : plan.ttl; // Ersatzreihe lieber sofort als 20 s warten
@@ -696,7 +715,6 @@ async function warm(env) {
   // Woche für die Netzlast- und Wochenansicht
   const weekAgo = berlinDate(-6);
   jobs.push({ ...mk("public_power", { start: weekAgo, end: today }), minAge: 540 });
-  jobs.push({ ...mk("public_power", { start: today, end: today, fill: "1" }), minAge: 540 });
   jobs.push({ ...mk("public_power", { start: weekAgo, end: today, fill: "1" }), minAge: 540 });
   let first = true;
   for (const j of jobs) {
