@@ -518,7 +518,11 @@ async function entsoePower(env, start, end) {
     const all = new Set();
     for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
     const grid = [...all].sort((a, b) => a - b);
-    if (!grid.length || !series.has("Load")) return null;
+    if (!series.has("Load") || !series.has("Wind onshore")) return null;
+    // Last kommt früher als die Erzeugung: am Ende abschneiden, sonst zeigt die App Wind und Solar mit 0
+    const need = ["Load", "Wind onshore", "Wind offshore", "Solar"].filter((n) => series.has(n));
+    while (grid.length && !need.every((n) => series.get(n).has(grid[grid.length - 1]))) grid.pop();
+    if (!grid.length) return null;
     return JSON.stringify({
       unix_seconds: grid,
       production_types: [...series].map(([name, m]) => ({ name, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),

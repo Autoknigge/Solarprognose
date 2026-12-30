@@ -243,4 +243,11 @@ r = await call(`/ec/public_power?start=${day3}&end=${today}`, { "x-app-token": "
 body = await r.json();
 assert.equal(body.source, "ENTSO-E Transparency Platform");
 
+// Wind reicht weniger weit als die Last: Reihe endet beim letzten Wind-Wert, keine leeren Enden
+globalThis.fetch = ((f) => async (url) => String(url).includes("documentType=A75") ? new Response(series0("<psrType>B19</psrType>", 30000).replace(/<end>[^<]+<\/end>/, `<end>${new Date((h0 - 1800) * 1000).toISOString().slice(0, 16)}Z</end>`)) : f(url))(globalThis.fetch);
+store.clear();
+r = await call(`/ec/public_power?start=${day3}&end=${dayOfH}`, { "x-app-token": "geheim" }, envAlt);
+body = await r.json();
+assert.ok(body.production_types.find((x) => x.name === "Wind onshore").data.every((v) => v !== null));
+
 console.log("Alle Worker-Tests bestanden");
