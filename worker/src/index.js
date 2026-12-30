@@ -549,7 +549,7 @@ async function freshPower(res, url, env, ctx) {
   const text = await res.clone().text();
   const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
   const last = powerLast(text);
-  if (Math.min(Date.now() / 1000, to) - last < 6 * 3600) return res;
+  if (Math.min(Date.now() / 1000, to) - last < 2 * 3600) return res;
   const alt = await cached(ctx, `https://cache.invalid/entsoe/${start}/${end}`, 600, async () => {
     const t = await entsoePower(env, start, end);
     return t ? { text: t } : { error: json({ error: "entsoe_unavailable" }, 502) };
