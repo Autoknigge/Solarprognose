@@ -1,0 +1,34 @@
+name: Worker messen
+
+# Ruft die Adressen auf, die auch die App nutzt, und zeigt Status, Dauer und Datenstand. Nur von Hand.
+on:
+  workflow_dispatch:
+
+jobs:
+  messen:
+    runs-on: ubuntu-latest
+    env:
+      APP_TOKEN: ${{ secrets.APP_TOKEN }}
+    steps:
+      - name: Messen
+        run: |
+          B=https://solar-api.autoknigge.de/ec
+          T=$(TZ=Europe/Berlin date +%F); Y=$(TZ=Europe/Berlin date -d yesterday +%F); W=$(TZ=Europe/Berlin date -d '6 days ago' +%F)
+          TM=$(TZ=Europe/Berlin date -d tomorrow +%F)
+          for q in "public_power?start=$T&end=$T" "public_power?start=$W&end=$T" "cbpf?start=$Y&end=$T" "cbet?start=$Y&end=$T" \
+                   "public_power_forecast?start=$T&end=$TM&production_type=solar&ftype=current" "public_power_forecast?start=$T&end=$TM&production_type=load&ftype=current"; do
+            echo "== $q"
+            curl -sS -m 90 -o a.json -w "HTTP %{http_code} %{time_total}s %{size_download} B\n" -H "X-App-Token: $APP_TOKEN" "$B/$q" || true
+            python3 - <<'PY'
+          import json,time
+          try:
+              o=json.load(open('a.json'))
+              u=o.get('unix_seconds') or []
+              print('source',o.get('source'),'n',len(u),'last',u and time.strftime('%d.%m %H:%MZ',time.gmtime(u[-1])), 'error', o.get('error'), o.get('status'))
+              for p in o.get('production_types',[]) if isinstance(o.get('production_types'),list) else []:
+                  if p['name'] in ('Load','Wind onshore','Solar'):
+                      v=[x for x in p['data'] if x is not None]; print(p['name'], len(v), v[-1:] )
+          except Exception as e:
+              print('kein JSON', e)
+          PY
+          done
