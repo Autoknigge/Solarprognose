@@ -183,4 +183,43 @@ assert.equal(upstreamCalls.length, nK, "frische Reihen werden nicht neu geholt")
 // Ohne KV bleibt alles wie vorher
 await worker.scheduled({}, env, ctx);
 
+// Ausfall von Energy-Charts: Preise aus aWATTar, Strommix aus ENTSO-E
+const h0 = Math.floor(Date.now() / 3600000) * 3600;
+const iso = (sec) => new Date(sec * 1000).toISOString().slice(0, 16) + "Z";
+const series = (extra, v) => `<TimeSeries>${extra}<Period><timeInterval><start>${iso(h0 - 7200)}</start><end>${iso(h0 - 3600)}</end></timeInterval><resolution>PT15M</resolution><Point><position>1</position><quantity>${v}</quantity></Point></Period></TimeSeries>`;
+let awCalls = 0;
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes("awattar")) { awCalls++; return new Response(JSON.stringify({ data: [{ start_timestamp: h0 * 1000, end_timestamp: (h0 + 3600) * 1000, marketprice: 42 }] })); }
+  if (u.includes("documentType=A75")) return new Response(series("<psrType>B19</psrType>", 30000) + series("<outBiddingZone_Domain.mRID>x</outBiddingZone_Domain.mRID><psrType>B10</psrType>", 500));
+  if (u.includes("documentType=A65")) return new Response(series("", 57000));
+  return new Response("down", { status: 503 });
+};
+kvStore.clear();
+const plain = new Map();
+const envAlt = { ...env, ENTSOE_TOKEN: "T", CACHE: {
+  async get(k) { return plain.get(k) ?? null; },
+  async put(k, v) { plain.set(k, v); },
+}, WARM_GAP_MS: "0" };
+await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 10) }, envAlt, ctx);
+assert.equal(awCalls, 0, "außerhalb von :00 und :30 kein aWATTar-Abruf");
+await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 30) }, envAlt, ctx);
+assert.equal(awCalls, 1);
+store.clear();
+r = await call("/prices?bzn=DE-LU", { "x-app-token": "geheim" }, envAlt);
+assert.equal(r.status, 200);
+let body = await r.json();
+assert.equal(body.price.filter((x) => x === 42).length, 4);
+assert.equal(awCalls, 1, "Anfragen der App lösen keinen aWATTar-Abruf aus");
+store.clear();
+const dayOfH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date((h0 - 7200) * 1000));
+r = await call(`/ec/public_power?start=${dayOfH}&end=${today}`, { "x-app-token": "geheim" }, envAlt);
+assert.equal(r.status, 200);
+body = await r.json();
+assert.equal(body.unix_seconds.length, 4);
+const by = Object.fromEntries(body.production_types.map((x) => [x.name, x.data]));
+assert.deepEqual(by["Wind onshore"], [30000, 30000, 30000, 30000]);
+assert.equal(by["Load"][3], 57000);
+assert.equal(by["Hydro pumped storage consumption"][0], 500);
+
 console.log("Alle Worker-Tests bestanden");

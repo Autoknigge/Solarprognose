@@ -42,7 +42,7 @@ async function cached(ctx, keyUrl, ttl, produce) {
 async function upstream(url) {
   let r;
   try {
-    r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" } });
+    r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(12000) });
   } catch (e) {
     return { error: json({ error: "upstream_unreachable" }, 502) };
   }
@@ -146,6 +146,7 @@ async function prices(url, ctx, env) {
     if (r.error) return r;
     try {
       const d = JSON.parse(r.text);
+      if (bzn === "DE-LU" && Array.isArray(d.unix_seconds) && Array.isArray(d.price)) await addAwattar(d, env);
       if (Array.isArray(d.unix_seconds) && !d.unix_seconds.length) return { error: json({ error: "no_data", diag: d.diag }, 502) };
       d.surcharge = surchargeNow();
       return { text: JSON.stringify(d) };
@@ -278,7 +279,7 @@ async function ecUpstream(url) {
   for (let attempt = 0; attempt <= pauses.length; attempt++) {
     let r;
     try {
-      r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" } });
+      r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(12000) });
     } catch (e) {
       return { error: json({ error: "upstream_unreachable" }, 502) };
     }
@@ -392,12 +393,140 @@ async function ec(endpoint, url, env, ctx) {
   }
   const res = await cached(ctx, plan.key, plan.ttl, async () => {
     const up = await ecUpstream(plan.upstream);
+    // Strommix und Netzlast bei Ausfall aus ENTSO-E (frischer als ein alter Speicherstand)
+    if (up.error && endpoint === "public_power") {
+      const alt = await entsoePower(env, url.searchParams.get("start"), url.searchParams.get("end"));
+      if (alt) return { text: alt };
+    }
     // Fällt der Anbieter aus, lieber veraltete Daten als nichts
     // ... aber nur begrenzt: Live-Reihen (heutiger Tag) höchstens 3 Stunden alt, sonst Fehler melden, damit die App direkt abruft
     if (up.error && kv && (!plan.live || Date.now() - kv.t < 3 * 3600 * 1000)) return { text: kv.text };
     return up;
   });
   return res;
+}
+
+// ---------- Ersatzquellen, falls Energy-Charts ausfällt ----------
+
+// aWATTar (Börsenpreise, Fair Use: 100 Abfragen am Tag): abgerufen wird NUR vom Hintergrundlauf zur vollen und halben Stunde
+// (48 am Tag), nie durch Anfragen der App. Gespeichert wird nur, wenn sich die Antwort geändert hat.
+async function warmAwattar(env) {
+  if (!env.CACHE) return;
+  const from = berlinMidnight(berlinDate(-2)) * 1000;
+  const to = berlinMidnight(berlinDate(2)) * 1000;
+  try {
+    const r = await fetch(`https://api.awattar.de/v1/marketdata?start=${from}&end=${to}`, {
+      headers: { "user-agent": "solarprognose-worker" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) return; // nicht wiederholen, der letzte Stand bleibt
+    const rows = (JSON.parse(await r.text()).data || [])
+      .filter((x) => Number.isFinite(x.marketprice))
+      .map((x) => [x.start_timestamp / 1000, x.end_timestamp / 1000, x.marketprice]);
+    if (!rows.length) return;
+    const txt = JSON.stringify(rows);
+    if ((await env.CACHE.get("aw:DE", "text")) !== txt) await env.CACHE.put("aw:DE", txt, { expirationTtl: 172800 });
+  } catch (e) {}
+}
+
+// Hängt an die Preisreihe an, was noch fehlt (Stundenpreise als vier Viertelstunden)
+async function addAwattar(d, env) {
+  if (!env || !env.CACHE) return;
+  try {
+    const txt = await env.CACHE.get("aw:DE", "text");
+    if (!txt) return;
+    const last = d.unix_seconds.length ? d.unix_seconds[d.unix_seconds.length - 1] : 0;
+    // Eine Stunde, die schon teilweise vorhanden ist, nur um die fehlenden Viertel ergänzen
+    let added = 0;
+    for (const [a, b, price] of JSON.parse(txt)) {
+      for (let t = a; t < b; t += 900) {
+        if (t > last) { d.unix_seconds.push(t); d.price.push(price); added++; }
+      }
+    }
+    if (added) d.diag = (d.diag || "") + `; aWATTar: +${added} Werte`;
+  } catch (e) {}
+}
+
+// Sekunden um 0 Uhr deutscher Zeit
+function berlinMidnight(date) {
+  const t = Date.parse(date + "T00:00:00Z");
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date(t - 7200000)));
+  return (t - (h === 0 ? 7200000 : 3600000)) / 1000;
+}
+
+// Erzeugungsarten nach ENTSO-E, benannt wie bei Energy-Charts (danach sortiert die App)
+const PSR = {
+  B01: "Biomass", B02: "Fossil brown coal / lignite", B03: "Fossil coal-derived gas", B04: "Fossil gas", B05: "Fossil hard coal",
+  B06: "Fossil oil", B07: "Fossil oil shale", B08: "Fossil peat", B09: "Geothermal", B10: "Hydro pumped storage",
+  B11: "Hydro Run-of-River", B12: "Hydro water reservoir", B13: "Marine", B14: "Nuclear", B15: "Other renewables",
+  B16: "Solar", B17: "Waste", B18: "Wind offshore", B19: "Wind onshore", B20: "Others", B25: "Battery storage",
+};
+
+// Liest die Zeitreihen eines ENTSO-E-Dokuments in series[Name] = Map(Sekunden -> MW)
+function loadParse(xml, series, nameOf) {
+  for (const ts of xml.match(/<TimeSeries>[\s\S]*?<\/TimeSeries>/g) || []) {
+    const name = nameOf(ts);
+    if (!name) continue;
+    const m = series.get(name) || new Map();
+    series.set(name, m);
+    for (const per of ts.match(/<Period>[\s\S]*?<\/Period>/g) || []) {
+      const st = /<start>([^<]+)<\/start>/.exec(per);
+      const en = /<end>([^<]+)<\/end>/.exec(per);
+      const rs = /<resolution>PT(\d+)M<\/resolution>/.exec(per);
+      if (!st || !en || !rs) continue;
+      const t0 = Date.parse(st[1]) / 1000;
+      const step = Number(rs[1]) * 60;
+      const cnt = Math.round((Date.parse(en[1]) / 1000 - t0) / step);
+      const pts = new Map();
+      const re = /<position>(\d+)<\/position>\s*<quantity>([-\d.]+)<\/quantity>/g;
+      for (let x; (x = re.exec(per)); ) pts.set(Number(x[1]), Number(x[2]));
+      let prev = null;
+      for (let i = 1; i <= cnt; i++) {
+        if (pts.has(i)) prev = pts.get(i); // gleiche Folgewerte lässt ENTSO-E aus
+        if (prev === null) continue;
+        for (let t = t0 + (i - 1) * step; t < t0 + i * step; t += 900) m.set(t, prev);
+      }
+    }
+  }
+}
+
+// Strommix und Netzlast aus ENTSO-E im Format von Energy-Charts (höchstens 8 Tage)
+async function entsoePower(env, start, end) {
+  if (!env.ENTSOE_TOKEN) return null;
+  const from = berlinMidnight(start);
+  const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+  if (!(to > from) || to - from > 8 * 86400 + 3600) return null;
+  const base = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&processType=A16` +
+    `&periodStart=${xbStamp(from * 1000)}&periodEnd=${xbStamp(to * 1000)}`;
+  const get = async (q) => {
+    const r = await fetch(base + q, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(15000) });
+    return r.ok ? r.text() : null;
+  };
+  try {
+    const [gen, load] = await Promise.all([
+      get(`&documentType=A75&in_Domain=${XB_DE}`),
+      get(`&documentType=A65&outBiddingZone_Domain=${XB_DE}`),
+    ]);
+    if (!gen || !load) return null;
+    const series = new Map();
+    loadParse(gen, series, (ts) => {
+      const n = PSR[(/<psrType>(B\d+)<\/psrType>/.exec(ts) || [])[1]];
+      if (!n) return null;
+      return ts.includes("<outBiddingZone_Domain.mRID") ? n + " consumption" : n;
+    });
+    loadParse(load, series, () => "Load");
+    const all = new Set();
+    for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
+    const grid = [...all].sort((a, b) => a - b);
+    if (!grid.length || !series.has("Load")) return null;
+    return JSON.stringify({
+      unix_seconds: grid,
+      production_types: [...series].map(([name, m]) => ({ name, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),
+      source: "ENTSO-E Transparency Platform",
+    });
+  } catch (e) {
+    return null;
+  }
 }
 
 // Prognosepaket: Solar, Wind (Land, See) und Last in einem Abruf, auf ein gemeinsames Zeitraster gelegt (je Typ letzter Wert bis 1 h davor).
@@ -657,7 +786,11 @@ export default {
   async scheduled(event, env, ctx) {
     // Lauf abwarten (Cron-Läufe dürfen länger dauern als nachlaufende Aufgaben)
     if (event && event.cron === "4-59/10 * * * *") await warmXb(env);
-    else await warm(env);
+    else {
+      // aWATTar zur vollen und halben Stunde
+      if (event && event.scheduledTime && new Date(event.scheduledTime).getUTCMinutes() % 30 === 0) await warmAwattar(env);
+      await warm(env);
+    }
   },
   async fetch(request, env, ctx) {
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
