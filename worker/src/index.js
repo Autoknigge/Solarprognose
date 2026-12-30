@@ -274,13 +274,16 @@ const EC_LONG_TTL = 3600; // lange Bereiche (Jahr) und reine Vergangenheit
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Energy-Charts begrenzt die Abrufe (je IP, geteilt mit anderen Cloudflare-Nutzern): Bei 429 mehrmals mit wachsender Pause wiederholen (Gesamtdauer < 30 s, die App wartet 45 s).
+const ecFailed = new Map();
 async function ecUpstream(url) {
+  if (Date.now() - (ecFailed.get(url) || 0) < 60000) return { error: json({ error: "upstream_unreachable" }, 502) };
   const pauses = [2000, 4000, 8000, 12000];
   for (let attempt = 0; attempt <= pauses.length; attempt++) {
     let r;
     try {
-      r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(12000) });
+      r = await fetch(url, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(6000) });
     } catch (e) {
+      ecFailed.set(url, Date.now());
       return { error: json({ error: "upstream_unreachable" }, 502) };
     }
     if (r.status === 429 && attempt < pauses.length) {
@@ -289,6 +292,7 @@ async function ecUpstream(url) {
       await new Promise((res) => setTimeout(res, wait));
       continue;
     }
+    if (r.status >= 500) ecFailed.set(url, Date.now());
     if (!r.ok) return { error: json({ error: "upstream_error", status: r.status }, 502) };
     return { text: await r.text() };
   }
@@ -403,6 +407,9 @@ async function ec(endpoint, url, env, ctx) {
     if (up.error && kv && (!plan.live || Date.now() - kv.t < 3 * 3600 * 1000)) return { text: kv.text };
     return up;
   });
+  if (!res.ok && (endpoint === "cbpf" || endpoint === "cbet")) {
+    return new Response('{"unix_seconds":[],"countries":[]}', { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" } });
+  }
   return res;
 }
 
@@ -551,6 +558,7 @@ async function freshPower(res, url, env, ctx) {
   const start = url.searchParams.get("start");
   const end = url.searchParams.get("end");
   const text = await res.clone().text();
+  if (text.includes("ENTSO-E Transparency Platform")) return res; // schon der Ersatz
   const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
   const last = powerLast(text);
   if (Math.min(Date.now() / 1000, to) - last < 2 * 3600) return res;
@@ -645,6 +653,9 @@ async function warm(env) {
     }
   }
   jobs.push({ ...mk("ren_share_forecast", {}), minAge: 1700 });
+  // Woche für die Netzlast- und Wochenansicht
+  const weekAgo = berlinDate(-6);
+  jobs.push({ ...mk("public_power", { start: weekAgo, end: today }), minAge: 540 });
   let first = true;
   for (const j of jobs) {
     const plan = ecPlan(j.ep, j.u);
@@ -654,7 +665,18 @@ async function warm(env) {
     if (!first) await sleep(gap);
     first = false;
     const up = await ecUpstream(plan.upstream);
-    if (up.text) await kvWrite(env, plan.key, up.text);
+    let text = up.text;
+    if (j.ep === "public_power") {
+      const s = j.u.searchParams.get("start");
+      const e = j.u.searchParams.get("end");
+      const to = berlinMidnight(new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+      const last = text ? powerLast(text) : 0;
+      if (Math.min(Date.now() / 1000, to) - last >= 2 * 3600) {
+        const alt = await entsoePower(env, s, e);
+        if (alt && powerLast(alt) > last) text = alt;
+      }
+    }
+    if (text) await kvWrite(env, plan.key, text);
   }
   await kvFlush(env, "ec");
 }
