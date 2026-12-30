@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_TOKEN: ${{ secrets.APP_TOKEN }}
+      ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
     steps:
       - name: Messen
         run: |
@@ -31,4 +32,12 @@ jobs:
           except Exception as e:
               print('kein JSON', e)
           PY
+          done
+
+          DE=10Y1001A1001A83F
+          P="periodStart=$(date -u -d "$Y 23:00" +%Y%m%d%H%M)&periodEnd=$(date -u -d "$T 23:00" +%Y%m%d%H%M)"
+          for q in "documentType=A75&in_Domain=$DE" "documentType=A65&outBiddingZone_Domain=$DE"; do
+            echo "== ENTSOE $q"
+            curl -sS -m 90 -o e.xml -w "HTTP %{http_code} %{time_total}s %{size_download} B\n" "https://web-api.tp.entsoe.eu/api?securityToken=$ENTSOE_TOKEN&processType=A16&$q&$P" || true
+            echo "source Reihen: $(grep -o '<TimeSeries>' e.xml | wc -l) Ende: $(grep -o '<end>[^<]*' e.xml | sort -u | tail -3 | tr '\n' ' ') $(grep -o '<text>[^<]*' e.xml | head -2)"
           done
