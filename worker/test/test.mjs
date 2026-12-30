@@ -202,8 +202,8 @@ const envAlt = { ...env, ENTSOE_TOKEN: "T", CACHE: {
   async put(k, v) { plain.set(k, v); },
 }, WARM_GAP_MS: "0" };
 await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 10) }, envAlt, ctx);
-assert.equal(awCalls, 0, "außerhalb von :00 und :30 kein aWATTar-Abruf");
-await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 30) }, envAlt, ctx);
+assert.equal(awCalls, 0, "außerhalb von :00, :20 und :40 kein aWATTar-Abruf");
+await worker.scheduled({ cron: "*/10 * * * *", scheduledTime: Date.UTC(2026, 11, 30, 8, 40) }, envAlt, ctx);
 assert.equal(awCalls, 1);
 store.clear();
 r = await call("/prices?bzn=DE-LU", { "x-app-token": "geheim" }, envAlt);
