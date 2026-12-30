@@ -327,6 +327,9 @@ function ecPlan(endpoint, url) {
     key += `/${start}/${end}`;
     ttl = days > 31 || end < berlinDate(0) ? EC_LONG_TTL : EC_LIVE_TTL;
     live = ttl === EC_LIVE_TTL;
+    if (endpoint === "public_power" && url.searchParams.get("fill") === "1" && days <= 7) {
+      return { key: key + "/fill", ttl, live, fill: true, start, end, upstream: `https://api.energy-charts.info/public_power?${q.toString()}` };
+    }
   }
   if (endpoint === "public_power_forecast") {
     const t = url.searchParams.get("production_type") || "";
@@ -397,6 +400,12 @@ async function ec(endpoint, url, env, ctx) {
   }
   const res = await cached(ctx, plan.key, plan.ttl, async () => {
     const up = await ecUpstream(plan.upstream);
+    if (plan.fill) {
+      const text = await filled(env, plan, up.text);
+      if (text) return { text };
+      if (kv && Date.now() - kv.t < 3 * 3600 * 1000) return { text: kv.text };
+      return up;
+    }
     // Strommix und Netzlast bei Ausfall aus ENTSO-E (frischer als ein alter Speicherstand)
     if (up.error && endpoint === "public_power") {
       if (kv && Date.now() - kv.t < 3 * 3600 * 1000) return { text: kv.text };
@@ -415,6 +424,16 @@ async function ec(endpoint, url, env, ctx) {
 }
 
 // ---------- Ersatzquellen, falls Energy-Charts ausfällt ----------
+
+// Energy-Charts, falls aktuell; sonst ENTSO-E mit Prognose für fehlenden Wind/Solar. null, wenn beides nichts liefert.
+async function filled(env, plan, ecText) {
+  const to = berlinMidnight(new Date(Date.parse(plan.end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+  const last = ecText ? powerLast(ecText) : 0;
+  if (Math.min(Date.now() / 1000, to) - last < 2 * 3600) return ecText;
+  const alt = await entsoePower(env, plan.start, plan.end, true);
+  if (alt && powerLast(alt) > last) return alt;
+  return ecText || null;
+}
 
 // aWATTar (Börsenpreise, Fair Use: 100 Abfragen am Tag): abgerufen wird NUR vom Hintergrundlauf um 13:00, 13:05,
 // 13:10, 13:15, 14:00 und 14:30 deutscher Zeit (6 am Tag), nie durch Anfragen der App. Gespeichert wird nur, wenn sich die Antwort geändert hat.
@@ -499,7 +518,7 @@ function loadParse(xml, series, nameOf) {
 }
 
 // Strommix und Netzlast aus ENTSO-E im Format von Energy-Charts (höchstens 8 Tage)
-async function entsoePower(env, start, end) {
+async function entsoePower(env, start, end, fill) {
   if (!env.ENTSOE_TOKEN) return null;
   const from = berlinMidnight(start);
   const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
@@ -511,6 +530,11 @@ async function entsoePower(env, start, end) {
     return r.ok ? r.text() : null;
   };
   try {
+    // fill: fehlende Wind- und Solarwerte aus der Day-Ahead-Prognose (A69) ergänzen und so kennzeichnen
+    const prog = fill
+      ? fetch(base.replace("processType=A16", "processType=A01") + `&documentType=A69&in_Domain=${XB_DE}`, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(40000) })
+          .then((r) => (r.ok ? r.text() : null)).catch(() => null)
+      : Promise.resolve(null);
     const [gen, load] = await Promise.all([
       get(`&documentType=A75&in_Domain=${XB_DE}`),
       get(`&documentType=A65&outBiddingZone_Domain=${XB_DE}`),
@@ -523,6 +547,20 @@ async function entsoePower(env, start, end) {
       return ts.includes("<outBiddingZone_Domain.mRID") ? n + " consumption" : n;
     });
     loadParse(load, series, () => "Load");
+    let forecastFrom = 0;
+    const fc = await prog;
+    if (fc) {
+      const est = new Map();
+      loadParse(fc, est, (ts) => PSR[(/<psrType>(B\d+)<\/psrType>/.exec(ts) || [])[1]] || null);
+      const wind = series.get("Wind onshore");
+      const lastReal = wind && wind.size ? Math.max(...wind.keys()) : from - 900;
+      for (const [name, m] of est) {
+        const real = series.get(name) || new Map();
+        series.set(name, real);
+        for (const [t, v] of m) if (!real.has(t)) real.set(t, v);
+      }
+      if (est.has("Wind onshore")) forecastFrom = Math.max(from, lastReal + 900);
+    }
     const all = new Set();
     for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
     const grid = [...all].sort((a, b) => a - b);
@@ -535,6 +573,7 @@ async function entsoePower(env, start, end) {
       unix_seconds: grid,
       production_types: [...series].map(([name, m]) => ({ name, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),
       source: "ENTSO-E Transparency Platform",
+      ...(forecastFrom && forecastFrom <= grid[grid.length - 1] ? { forecast_from: forecastFrom } : {}),
     });
   } catch (e) {
     return null;
@@ -657,6 +696,8 @@ async function warm(env) {
   // Woche für die Netzlast- und Wochenansicht
   const weekAgo = berlinDate(-6);
   jobs.push({ ...mk("public_power", { start: weekAgo, end: today }), minAge: 540 });
+  jobs.push({ ...mk("public_power", { start: today, end: today, fill: "1" }), minAge: 540 });
+  jobs.push({ ...mk("public_power", { start: weekAgo, end: today, fill: "1" }), minAge: 540 });
   let first = true;
   for (const j of jobs) {
     const plan = ecPlan(j.ep, j.u);
@@ -667,7 +708,8 @@ async function warm(env) {
     first = false;
     const up = await ecUpstream(plan.upstream);
     let text = up.text;
-    if (j.ep === "public_power") {
+    if (plan.fill) text = await filled(env, plan, up.text);
+    else if (j.ep === "public_power") {
       const s = j.u.searchParams.get("start");
       const e = j.u.searchParams.get("end");
       const to = berlinMidnight(new Date(Date.parse(e + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
@@ -866,6 +908,7 @@ export default {
       if (r.status !== 502) return r;
       return new Response('{"unix_seconds":[],"forecast_values":[]}', { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" } });
     }
+    if (url.pathname === "/ec/public_power" && url.searchParams.get("fill") === "1") return ec("public_power", url, env, ctx);
     if (url.pathname === "/ec/public_power") return freshPower(await ec("public_power", url, env, ctx), url, env, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });

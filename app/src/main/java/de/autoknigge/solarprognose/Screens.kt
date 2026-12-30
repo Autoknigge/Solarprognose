@@ -934,6 +934,7 @@ fun HomeScreen(vm: MainViewModel, onAdd: () -> Unit, onEdit: () -> Unit, onSetti
                     "Wetter, Wolken" to "Open-Meteo.com (CC BY 4.0)",
                     "Jahreswerte" to "PVGIS, Europäische Kommission (JRC)",
                     "Strommix, Last, Börsenpreise" to "Energy-Charts, Fraunhofer ISE (CC BY 4.0)",
+                    "Ersatz bei Störungen" to "ENTSO-E Transparency Platform, aWATTar",
                     "Import/Export" to "ENTSO-E",
                     "Börsenpreis-Aufschläge" to "BDEW-Strompreisanalyse",
                     "Gasspeicher" to "GIE AGSI+",

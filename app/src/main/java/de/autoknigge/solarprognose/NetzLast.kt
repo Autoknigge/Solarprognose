@@ -55,6 +55,7 @@ fun NetzLastCard(week: MixSeries?, tag: MixSeries?, failed: Boolean = false, onR
             else Text("Lade die letzten 7 Tage … (beim ersten Mal bis zu einer halben Minute)", fontSize = 13.sp, color = LocalMuted.current)
             return@SectionCard
         }
+        if (series.fcFrom > 0L) FcHinweis(series.fcFrom, Color.Black)
         val n = series.t.size
         val last = series.v["Last"]
         val erz = DoubleArray(n) { i -> Extras.MIX_GROUPS.sumOf { g -> series.v[g]?.get(i)?.takeIf { !it.isNaN() } ?: 0.0 } }
@@ -185,5 +186,5 @@ private fun mergeMix(base: MixSeries, ext: MixSeries): MixSeries {
         DoubleArray(t.size) { if (it < b.size) b[it] else e[add[it - b.size]] }
     }
     val est = if (ext.estFrom >= 0) add.indexOfFirst { it >= ext.estFrom }.let { if (it < 0) -1 else base.t.size + it } else -1
-    return MixSeries(t, v, base.hasTrade, estFrom = est)
+    return MixSeries(t, v, base.hasTrade, estFrom = est, fcFrom = base.fcFrom)
 }

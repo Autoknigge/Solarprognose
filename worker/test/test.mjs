@@ -250,4 +250,17 @@ r = await call(`/ec/public_power?start=${day3}&end=${dayOfH}`, { "x-app-token": 
 body = await r.json();
 assert.ok(body.production_types.find((x) => x.name === "Wind onshore").data.every((v) => v !== null));
 
+// fill=1: fehlender Wind kommt aus der Prognose und ist gekennzeichnet
+globalThis.fetch = ((f) => async (url) => {
+  const u = String(url);
+  if (u.includes("documentType=A69")) return new Response(series0("<psrType>B19</psrType>", 22000));
+  if (u.includes("documentType=A75")) return new Response(series0("<psrType>B14</psrType>", 100));
+  return f(url);
+})(globalThis.fetch);
+store.clear(); plain.clear();
+r = await call(`/ec/public_power?start=${day3}&end=${dayOfH}&fill=1`, { "x-app-token": "geheim" }, envAlt);
+body = await r.json();
+assert.equal(body.production_types.find((x) => x.name === "Wind onshore").data[0], 22000);
+assert.ok(body.forecast_from > 0);
+
 console.log("Alle Worker-Tests bestanden");

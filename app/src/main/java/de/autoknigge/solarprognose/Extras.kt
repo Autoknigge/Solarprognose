@@ -36,7 +36,9 @@ class MixSeries(
     /** Anteil von Windstrom am aktuellen Strombedarf (%). */
     val windShare: Double? = null,
     // eigener Stand je Anteil, falls Solar oder Wind später gemeldet wird
-    val solarT: Long = shareT, val windT: Long = shareT
+    val solarT: Long = shareT, val windT: Long = shareT,
+    /** Ab diesem Zeitpunkt (Sekunden) sind Wind und Solar Prognose statt Messwert; 0 = alles gemessen. */
+    val fcFrom: Long = 0L
 )
 
 enum class WeatherKind { Sun, SunCloud, Cloud, Rain, Snow, Hail, Thunder, Storm }
@@ -880,7 +882,8 @@ object Extras {
         }
         return MixSeries(times, out, haveTrade || cbet != null, solarEinzeln ?: solarShare, renShare, shareT, -1,
             if (carried && tradeSrc.isNotEmpty()) "$tradeSrc, jüngste Werte fortgeschrieben" else tradeSrc, windEinzeln ?: windShare,
-            if (solarEinzeln != null) solarT else shareT, if (windEinzeln != null) windT else shareT)
+            if (solarEinzeln != null) solarT else shareT, if (windEinzeln != null) windT else shareT,
+            o.optLong("forecast_from", 0L))
     }
 
     /** Grenzüberschreitender Handel je Land (GW), als MW: je Zeitpunkt [Summe der Einfuhren, Summe der Ausfuhren]. */
@@ -914,9 +917,6 @@ object Extras {
     private var ecTokens = 2.0
     private var ecLast = System.currentTimeMillis()
 
-    /** Wird gesetzt, wenn der Zwischenspeicher des Workers veraltete Daten geliefert hat: dann direkt bei Energy-Charts abrufen. */
-    @Volatile private var ecForceDirect = false
-    @Volatile private var lastDirectTry = 0L
     /** Letzter Fehler beim Laden von Strommix/Netzlast (für die Anzeige, wenn nichts kommt). */
     @Volatile var mixErr = ""
     @Volatile private var proxyErr = ""
@@ -924,11 +924,13 @@ object Extras {
     private fun ecGet(url: String): String {
         // Mit eigenem Worker: gemeinsamer Zwischenspeicher, kein Anfragelimit auf dem Handy. Fehlt die Route oder schlägt es fehl, direkt abrufen.
         val ecBase = "https://api.energy-charts.info/"
-        if (Api.hasProxy && !ecForceDirect && url.startsWith(ecBase)) {
+        if (Api.hasProxy && url.startsWith(ecBase)) {
             try {
                 return Api.get(Api.proxy + "/ec/" + url.removePrefix(ecBase), true)
             } catch (e: Exception) {
                 proxyErr = (e.message ?: e.javaClass.simpleName).take(70)
+                // Der Worker meldet eine Störung der Quelle: nicht selbst dort anfragen, das lässt die Anzeige nur lange laden
+                if (e.message?.startsWith("HTTP 5") == true) throw java.io.IOException("Worker: $proxyErr", e)
             }
         }
         return try { ecGetDirect(url) } catch (e: Exception) {
@@ -1264,7 +1266,7 @@ object Extras {
             if (ss != null) { sShare = ss; soT = t2[lastI] }
             sT = t2[lastI]
         }
-        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc, wShare, soT, wiT)
+        return MixSeries(t2, v2, s.hasTrade, sShare, rShare, sT, n, if (usedPlan) "Fahrplan" else if (usedPhys) "ENTSO-E" else s.tradeSrc, wShare, soT, wiT, s.fcFrom)
     }
 
     /** Ergänzt die Tagesreihe um vorläufige Punkte bis jetzt (Prognosen); dauert länger und kommt deshalb nach der Grundansicht. */
@@ -1289,7 +1291,9 @@ object Extras {
         val today = LocalDate.now(berlin)
         fun fetch(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
             val base = "https://api.energy-charts.info"
-            val pj = ecGet("$base/public_power?country=de&start=$from&end=$to")
+            // fill=1: der Worker ergänzt fehlende Wind-/Solarwerte aus der Prognose (nur bis 7 Tage)
+            val fill = if (Api.hasProxy && java.time.temporal.ChronoUnit.DAYS.between(from, to) <= 7) "&fill=1" else ""
+            val pj = ecGet("$base/public_power?country=de&start=$from&end=$to$fill")
             if (!withTrade) return parseMixSeries(pj, max, null, "")
             // Physikalische Flüsse (cbpf) entsprechen der Bilanz; der Handelssaldo (cbet) weicht je Grenze deutlich ab und dient nur als Rückfall
             var src = "physikalisch"
@@ -1308,21 +1312,8 @@ object Extras {
             }
             return parseMixSeries(pj, max, trade, if (trade != null && trade.isNotEmpty()) src else "")
         }
-        // Ist der jüngste Punkt älter als 6 Stunden (und es ist nach 3 Uhr), hat der Zwischenspeicher des Workers veraltete Daten geliefert
-        // (z. B. Stand kurz nach Mitternacht): dann einmal direkt bei Energy-Charts abrufen, statt mit alten Werten oder dem Vortag zu arbeiten.
-        fun isStale(x: MixSeries?): Boolean {
-            if (x == null) return true
-            val hourNow = java.time.ZonedDateTime.now(berlin).hour
-            return hourNow >= 3 && (System.currentTimeMillis() / 1000 - x.t.last()) > 6 * 3600L
-        }
         fun fresh(from: LocalDate, to: LocalDate, max: Int, withTrade: Boolean = true): MixSeries? {
-            var x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { mixErr = (e.message ?: e.javaClass.simpleName).take(90); null }
-            // Direkter Zweitabruf höchstens alle 15 Minuten (Energy-Charts begrenzt die Anfragen, sonst wartet die Anzeige lange auf "Lade Daten ...")
-            if (isStale(x) && Api.hasProxy && to == today && System.currentTimeMillis() - lastDirectTry > 15 * 60 * 1000L) {
-                lastDirectTry = System.currentTimeMillis()
-                ecForceDirect = true
-                try { fetch(from, to, max, withTrade)?.let { x = it } } catch (e: Exception) { } finally { ecForceDirect = false }
-            }
+            val x = try { fetch(from, to, max, withTrade) } catch (e: Exception) { mixErr = (e.message ?: e.javaClass.simpleName).take(90); null }
             return x
         }
         var s = when (range) {

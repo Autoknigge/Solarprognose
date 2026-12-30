@@ -915,11 +915,22 @@ fun MixCard(range: Int, series: MixSeries?, failed: Boolean, gas: Extras.GasStor
                 )
             }
         }
+        if (series.fcFrom > 0L) FcHinweis(series.fcFrom, Color(0xFFE3B341))
         if (series.estFrom >= 0) Text("Vorläufig: ab " + String.format(Locale.GERMANY, "%02d:%02d Uhr", Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).hour, Instant.ofEpochSecond(series.t[series.estFrom]).atZone(zone).minute) + " Solar, Wind und Last aus der Energy-Charts-Prognose" + ", Import/Export aus ENTSO-E, übrige Werte vom letzten Messwert fortgeschrieben.", fontSize = 10.5.sp, color = Color(0xFFE3B341), lineHeight = 14.sp)
     }
 }
 
 private val MIX_GROUPS_UI = Extras.MIX_GROUPS
+
+/** Kennzeichnung, wenn Wind und Solar aus der Prognose stammen. */
+@Composable
+fun FcHinweis(ab: Long, farbe: Color) {
+    val z = Instant.ofEpochSecond(ab).atZone(java.time.ZoneId.of("Europe/Berlin"))
+    Text(
+        String.format(Locale.GERMANY, "PROGNOSE: Wind und Solar ab %02d.%02d. %02d:%02d Uhr. Die Netzbetreiber melden dafür noch keine Messwerte.", z.dayOfMonth, z.monthValue, z.hour, z.minute),
+        fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = farbe, lineHeight = 15.sp
+    )
+}
 
 /** Durchschnittliche Emission in g CO₂ je kWh (Lebenszyklus inkl. Vorkette, Deutschland; Kohle = Mittel aus Braun- und Steinkohle nach Strommengen 2025). */
 private val CO2_G = mapOf(
@@ -987,6 +998,7 @@ fun GridNowCard(m: MixSeries) {
                 }
             }
         }
+        if (m.fcFrom > 0L && neuester >= m.fcFrom) FcHinweis(m.fcFrom, LocalInk.current)
         if (ren > 100.0 && !veraltet(m.shareT)) Text("Über 100 %: Es wird mehr erneuerbarer Strom erzeugt als gerade verbraucht wird.", fontSize = 11.sp, color = LocalInk.current, lineHeight = 15.sp)
     }
 }
