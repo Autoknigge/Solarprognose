@@ -228,4 +228,19 @@ assert.deepEqual(by["Wind onshore"], [30000, 30000, 30000, 30000]);
 assert.equal(by["Load"][3], 57000);
 assert.equal(by["Hydro pumped storage consumption"][0], 500);
 
+// Energy-Charts antwortet mit 200, aber altem Stand: ENTSO-E gewinnt
+const altFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  if (String(url).includes("energy-charts")) return new Response(JSON.stringify({ unix_seconds: [h0 - 3 * 86400], production_types: ["Load", "Wind onshore", "Wind offshore"].map((name) => ({ name, data: [1] })) }));
+  return altFetch(url);
+};
+store.clear();
+const day3 = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() - 3 * 86400000));
+const series0 = series;
+// Offshore-Reihe ergänzen, damit die Ersatzreihe vollständig ist
+globalThis.fetch = ((f) => async (url) => String(url).includes("documentType=A75") ? new Response(series0("<psrType>B19</psrType>", 30000) + series0("<psrType>B18</psrType>", 5000)) : f(url))(globalThis.fetch);
+r = await call(`/ec/public_power?start=${day3}&end=${today}`, { "x-app-token": "geheim" }, envAlt);
+body = await r.json();
+assert.equal(body.source, "ENTSO-E Transparency Platform");
+
 console.log("Alle Worker-Tests bestanden");

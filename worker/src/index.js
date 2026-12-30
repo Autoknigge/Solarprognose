@@ -529,6 +529,35 @@ async function entsoePower(env, start, end) {
   }
 }
 
+// Jüngster Zeitpunkt, für den Netzlast und Wind gemeldet sind (das braucht die App); 0, wenn keiner
+function powerLast(text) {
+  try {
+    const o = JSON.parse(text);
+    const need = o.production_types.filter((p) => /^(load|wind onshore|wind offshore)$/i.test(p.name));
+    for (let i = o.unix_seconds.length - 1; i >= 0; i--) {
+      if (need.length && need.every((p) => p.data[i] !== null && p.data[i] !== undefined)) return o.unix_seconds[i];
+    }
+  } catch (e) {}
+  return 0;
+}
+
+// Energy-Charts antwortet bei Störungen auch mit 200 und altem Stand: dann die neuere Reihe aus ENTSO-E nehmen
+async function freshPower(res, url, env, ctx) {
+  if (!res.ok || !env.ENTSOE_TOKEN) return res;
+  const start = url.searchParams.get("start");
+  const end = url.searchParams.get("end");
+  const text = await res.clone().text();
+  const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+  const last = powerLast(text);
+  if (Math.min(Date.now() / 1000, to) - last < 6 * 3600) return res;
+  const alt = await cached(ctx, `https://cache.invalid/entsoe/${start}/${end}`, 600, async () => {
+    const t = await entsoePower(env, start, end);
+    return t ? { text: t } : { error: json({ error: "entsoe_unavailable" }, 502) };
+  });
+  if (!alt.ok) return res;
+  return powerLast(await alt.clone().text()) > last ? alt : res;
+}
+
 // Prognosepaket: Solar, Wind (Land, See) und Last in einem Abruf, auf ein gemeinsames Zeitraster gelegt (je Typ letzter Wert bis 1 h davor).
 async function fcnow(url, env, ctx) {
   const start = url.searchParams.get("start") || "";
@@ -805,6 +834,7 @@ export default {
     if (url.pathname === "/yearly") return yearly(url, ctx);
     if (url.pathname === "/xb") return xb(url, env, ctx);
     if (url.pathname === "/prices") return prices(url, ctx, env);
+    if (url.pathname === "/ec/public_power") return freshPower(await ec("public_power", url, env, ctx), url, env, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });
     return json({ error: "not_found" }, 404);
