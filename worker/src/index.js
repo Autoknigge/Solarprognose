@@ -394,7 +394,7 @@ async function ec(endpoint, url, env, ctx) {
   if (plan.error) return plan.error;
   // Frische je Art: Live-Reihen werden im Hintergrund alle 5 Minuten erneuert, Prognosen alle 30
   const kv = await kvRead(env, plan.key);
-  const window = plan.live ? 900 : plan.ttl;
+  const window = plan.fill ? 3600 : plan.live ? 900 : plan.ttl; // Ersatzreihe lieber sofort als 20 s warten
   if (kv && Date.now() - kv.t < window * 1000) {
     return new Response(kv.text, { status: 200, headers: { ...JSON_HEADERS, "cache-control": `public, max-age=${Math.min(plan.ttl, 300)}` } });
   }
@@ -531,10 +531,9 @@ async function entsoePower(env, start, end, fill) {
   };
   try {
     // fill: fehlende Wind- und Solarwerte aus der Day-Ahead-Prognose (A69) ergänzen und so kennzeichnen
-    const prog = fill
-      ? fetch(base.replace("processType=A16", "processType=A01") + `&documentType=A69&in_Domain=${XB_DE}`, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(40000) })
-          .then((r) => (r.ok ? r.text() : null)).catch(() => null)
-      : Promise.resolve(null);
+    const progOnce = () => fetch(base.replace("processType=A16", "processType=A01") + `&documentType=A69&in_Domain=${XB_DE}`, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(40000) })
+      .then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    const prog = fill ? progOnce().then((t) => t || progOnce()) : Promise.resolve(null);
     const [gen, load] = await Promise.all([
       get(`&documentType=A75&in_Domain=${XB_DE}`),
       get(`&documentType=A65&outBiddingZone_Domain=${XB_DE}`),
@@ -549,6 +548,7 @@ async function entsoePower(env, start, end, fill) {
     loadParse(load, series, () => "Load");
     let forecastFrom = 0;
     const fc = await prog;
+    if (fill && !fc) return null;
     if (fc) {
       const est = new Map();
       loadParse(fc, est, (ts) => PSR[(/<psrType>(B\d+)<\/psrType>/.exec(ts) || [])[1]] || null);
@@ -708,7 +708,11 @@ async function warm(env) {
     first = false;
     const up = await ecUpstream(plan.upstream);
     let text = up.text;
-    if (plan.fill) text = await filled(env, plan, up.text);
+    if (plan.fill) {
+      text = await filled(env, plan, up.text);
+      // nie einen neueren Stand durch einen älteren ersetzen
+      if (kv && (!text || powerLast(kv.text) > powerLast(text))) text = kv.text;
+    }
     else if (j.ep === "public_power") {
       const s = j.u.searchParams.get("start");
       const e = j.u.searchParams.get("end");
