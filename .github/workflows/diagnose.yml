@@ -1,33 +1,27 @@
 name: Worker messen
 
-# Zeigt, bis wann ENTSO-E je Reihe Daten liefert. Nur von Hand.
+# Zeigt, bis wann SMARD Wind und Solar liefert. Nur von Hand.
 on:
   workflow_dispatch:
 
 jobs:
   messen:
     runs-on: ubuntu-latest
-    env:
-      ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
     steps:
-      - name: ENTSO-E Reihenenden
+      - name: SMARD
         run: |
           cat > m.py <<'PY'
-          import os,re,time,datetime as d,urllib.request
-          now=d.datetime.utcnow()
-          f=lambda x:x.strftime('%Y%m%d%H%M')
-          p=f"periodStart={f((now-d.timedelta(days=6)).replace(hour=23,minute=0))}&periodEnd={f(now.replace(hour=23,minute=0))}"
-          for dom in ('10Y1001A1001A82H','10Y1001A1001A83F'):
-              for q in (f'documentType=A75&in_Domain={dom}',f'documentType=A65&outBiddingZone_Domain={dom}'):
+          import json,time,urllib.request
+          g=lambda u:json.load(urllib.request.urlopen(u,timeout=60))
+          B='https://www.smard.de/app/chart_data'
+          for n,fid in (('WindOn',4067),('WindOff',1225),('Solar',4068),('Last',410)):
+              try:
                   t0=time.time()
-                  try:
-                      x=urllib.request.urlopen(f"https://web-api.tp.entsoe.eu/api?securityToken={os.environ['ENTSOE_TOKEN']}&processType=A16&{q}&{p}",timeout=90).read().decode()
-                  except Exception as e:
-                      print(dom,q[:16],'FEHLER',type(e).__name__); continue
-                  ends={}
-                  for ts in re.findall(r'<TimeSeries>.*?</TimeSeries>',x,re.S):
-                      k=(re.findall(r'<psrType>(B\d+)',ts) or ['Last'])[0]+('c' if 'outBiddingZone_Domain.mRID' in ts and 'A75' in q else '')
-                      ends[k]=max([ends.get(k,'')]+re.findall(r'<end>([^<]+)',ts))
-                  print('ERGEBNIS',dom,q[:16],round(time.time()-t0),'s',' '.join(f'{k}={v[5:16]}' for k,v in sorted(ends.items())))
+                  ts=g(f'{B}/{fid}/DE/index_quarterhour.json')['timestamps'][-1]
+                  s=g(f'{B}/{fid}/DE/{fid}_DE_quarterhour_{ts}.json')['series']
+                  v=[x for x in s if x[1] is not None]
+                  print('ERGEBNIS',n,'bis',time.strftime('%d.%m %H:%MZ',time.gmtime(v[-1][0]/1000)) if v else None,'MWh/15min',v[-1][1] if v else None,round(time.time()-t0,1),'s')
+              except Exception as e:
+                  print('ERGEBNIS',n,'FEHLER',e)
           PY
           python3 -I m.py
