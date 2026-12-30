@@ -399,6 +399,7 @@ async function ec(endpoint, url, env, ctx) {
     const up = await ecUpstream(plan.upstream);
     // Strommix und Netzlast bei Ausfall aus ENTSO-E (frischer als ein alter Speicherstand)
     if (up.error && endpoint === "public_power") {
+      if (kv && Date.now() - kv.t < 3 * 3600 * 1000) return { text: kv.text };
       const alt = await entsoePower(env, url.searchParams.get("start"), url.searchParams.get("end"));
       if (alt) return { text: alt };
     }
@@ -506,7 +507,7 @@ async function entsoePower(env, start, end) {
   const base = `https://web-api.tp.entsoe.eu/api?securityToken=${encodeURIComponent(env.ENTSOE_TOKEN)}&processType=A16` +
     `&periodStart=${xbStamp(from * 1000)}&periodEnd=${xbStamp(to * 1000)}`;
   const get = async (q) => {
-    const r = await fetch(base + q, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(base + q, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(40000) });
     return r.ok ? r.text() : null;
   };
   try {
@@ -860,6 +861,11 @@ export default {
     if (url.pathname === "/yearly") return yearly(url, ctx);
     if (url.pathname === "/xb") return xb(url, env, ctx);
     if (url.pathname === "/prices") return prices(url, ctx, env);
+    if (url.pathname === "/ec/public_power_forecast") {
+      const r = await ec("public_power_forecast", url, env, ctx);
+      if (r.status !== 502) return r;
+      return new Response('{"unix_seconds":[],"forecast_values":[]}', { status: 200, headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" } });
+    }
     if (url.pathname === "/ec/public_power") return freshPower(await ec("public_power", url, env, ctx), url, env, ctx);
     if (url.pathname.startsWith("/ec/")) return ec(url.pathname.slice(4), url, env, ctx);
     if (url.pathname === "/") return json({ ok: true, service: "solarprognose-api" });
