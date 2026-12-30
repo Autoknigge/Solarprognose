@@ -207,12 +207,16 @@ await worker.scheduled({ cron: awCron, scheduledTime: Date.UTC(2026, 11, 30, 11,
 assert.equal(awCalls, 0, "12 Uhr deutscher Zeit: kein Abruf");
 await worker.scheduled({ cron: awCron, scheduledTime: Date.UTC(2026, 11, 30, 12, 5) }, envAlt, ctx);
 assert.equal(awCalls, 1, "13:05 Uhr: Abruf");
+await worker.scheduled({ cron: "0,30 12,13 * * *", scheduledTime: Date.UTC(2026, 11, 30, 12, 30) }, envAlt, ctx);
+assert.equal(awCalls, 1, "13:30 Uhr: kein Abruf");
+await worker.scheduled({ cron: "0,30 12,13 * * *", scheduledTime: Date.UTC(2026, 11, 30, 13, 30) }, envAlt, ctx);
+assert.equal(awCalls, 2, "14:30 Uhr: Abruf");
 store.clear();
 r = await call("/prices?bzn=DE-LU", { "x-app-token": "geheim" }, envAlt);
 assert.equal(r.status, 200);
 let body = await r.json();
 assert.equal(body.price.filter((x) => x === 42).length, 4);
-assert.equal(awCalls, 1, "Anfragen der App lösen keinen aWATTar-Abruf aus");
+assert.equal(awCalls, 2, "Anfragen der App lösen keinen aWATTar-Abruf aus");
 store.clear();
 const dayOfH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date((h0 - 7200) * 1000));
 r = await call(`/ec/public_power?start=${dayOfH}&end=${today}`, { "x-app-token": "geheim" }, envAlt);

@@ -10,8 +10,8 @@ routes = [
 
 # Hintergrundlauf: hält die Energy-Charts-Reihen frisch, damit die App sofort Daten bekommt.
 [triggers]
-# Dritter Plan: aWATTar um 13:00, 13:05, 13:10 und 13:15 deutscher Zeit (UTC 11 bzw. 12 Uhr, der Worker prüft die Stunde)
-crons = ["*/10 * * * *", "4-59/10 * * * *", "0,5,10,15 11,12 * * *"]
+# Dritter Plan: aWATTar um 13:00, 13:05, 13:10, 13:15, 14:00 und 14:30 deutscher Zeit (UTC versetzt um 1 bzw. 2 Stunden, der Worker prüft die Stunde)
+crons = ["*/10 * * * *", "4-59/10 * * * *", "0,5,10,15 11,12 * * *", "0,30 12,13 * * *"]
 
 # Dauerhafter Speicher. Die ID trägt der Workflow beim Veröffentlichen ein (legt den Speicher bei Bedarf an).
 [[kv_namespaces]]
