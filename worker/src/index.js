@@ -328,7 +328,7 @@ function ecPlan(endpoint, url) {
     ttl = days > 31 || end < berlinDate(0) ? EC_LONG_TTL : EC_LIVE_TTL;
     live = ttl === EC_LIVE_TTL;
     if (endpoint === "public_power" && url.searchParams.get("fill") === "1" && days <= 7) {
-      return { key: key + "/fill", ttl, live, fill: true, start, end, upstream: `https://api.energy-charts.info/public_power?${q.toString()}` };
+      return { key: key + "/fill2", ttl, live, fill: true, start, end, upstream: `https://api.energy-charts.info/public_power?${q.toString()}` };
     }
   }
   if (endpoint === "public_power_forecast") {
@@ -392,7 +392,7 @@ async function kvFlush(env, name) {
 // Ein Tag, ausgeschnitten aus der bereitliegenden Wochenreihe (spart den langsamen Abruf bei ENTSO-E)
 async function daySlice(env, plan) {
   if (plan.start !== plan.end || plan.end !== berlinDate(0)) return null;
-  const week = await kvRead(env, `https://cache.invalid/ec/public_power/${berlinDate(-6)}/${plan.end}/fill`);
+  const week = await kvRead(env, `https://cache.invalid/ec/public_power/${berlinDate(-6)}/${plan.end}/fill2`);
   if (!week || Date.now() - week.t > 3600 * 1000) return null;
   const o = JSON.parse(week.text);
   const from = berlinMidnight(plan.start);
