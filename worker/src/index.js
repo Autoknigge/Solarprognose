@@ -665,39 +665,30 @@ async function siteData(startDate, endDate) {
   }
   return any ? { act, fc, names } : null;
 }
-// Strommix im Format von public_power; fehlende Werte für Wind, Solar und Last aus den Prognosereihen der Seite
+// Strommix im Format von public_power: nur gemeldete Istwerte (keine Prognose im Verlauf). Das Fortschreiben bis jetzt macht die App mit dem Prognosepaket (/fcnow).
+// Ende = jüngster Zeitpunkt, für den alle Erzeugungsreihen und die Last Werte haben.
 async function siteMix(start, end) {
   try {
     const sd = await siteData(start, end);
     if (!sd) return null;
     const from = berlinMidnight(start);
     const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
-    const FILL = ["wind_onshore", "wind_offshore", "solar", "load"];
     const series = new Map();
-    for (const [id, m] of sd.act) series.set(id, new Map(m));
-    let forecastFrom = 0;
-    const lastReal = (() => { const m = series.get("wind_onshore"); return m && m.size ? Math.max(...m.keys()) : 0; })();
-    for (const id of FILL) {
-      const f = sd.fc.get(id);
-      if (!f) continue;
-      const real = series.get(id) || new Map();
-      series.set(id, real);
-      if (!sd.names.has(id)) sd.names.set(id, id === "load" ? "Load" : id);
-      for (const [t, v] of f) if (!real.has(t)) real.set(t, v);
-    }
-    if (sd.fc.get("wind_onshore") && lastReal) forecastFrom = Math.max(from, lastReal + 900);
-    const need = FILL.filter((n) => series.has(n));
+    for (const [id, m] of sd.act) series.set(id, m);
     if (!series.has("load") || !series.has("wind_onshore")) return null;
     const all = new Set();
     for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
     const grid = [...all].sort((a, b) => a - b);
-    while (grid.length && !need.every((n) => series.get(n).has(grid[grid.length - 1]))) grid.pop();
+    // Reihen mit eigener Kennung (Erzeugung, Last) müssen am Ende alle gemeldet sein; ganz leere Reihen (z. B. Kernkraft) zählen nicht
+    const CORE = ["load", "wind_onshore", "wind_offshore", "solar", "fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_gas", "biomass", "hydro_run-of-river"];
+    const pflicht = CORE.filter((id) => series.has(id) && series.get(id).size > 0);
+    const has = (id, t) => series.get(id).has(t);
+    while (grid.length && !pflicht.every((id) => has(id, grid[grid.length - 1]))) grid.pop();
     if (!grid.length) return null;
     return JSON.stringify({
       unix_seconds: grid,
       production_types: [...series].map(([id, m]) => ({ name: sd.names.get(id) || id, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),
       source: "Energy-Charts (Webseite)",
-      ...(forecastFrom && forecastFrom <= grid[grid.length - 1] ? { forecast_from: forecastFrom } : {}),
     });
   } catch (e) {
     return null;
