@@ -339,7 +339,7 @@ function ecPlan(endpoint, url) {
     const fType = ft === "day-ahead" || ft === "intraday" ? ft : "current";
     q.set("forecast_type", fType);
     key += `/${t}/${fType}`;
-    ttl = 1200; // Prognosereihen: alle 20 Minuten erneuern (KV-Schreibgrenze beachten)
+    ttl = 2400; // Prognosereihen: der Hintergrundlauf erneuert sie alle ~30 Minuten; Anfragen dürfen sie bis 40 Minuten aus dem Speicher liefern, statt beim begrenzten Energy-Charts abzufragen
     live = false;
   }
   return { key, ttl, live, upstream: `https://api.energy-charts.info/${endpoint}?${q.toString()}` };

@@ -969,10 +969,18 @@ object Extras {
         for (attempt in 0 until tries) {
             if (attempt > 0) Thread.sleep(20000)
             try {
-                val o = JSONObject(ecGet("https://api.energy-charts.info/public_power_forecast?country=de&production_type=$type&forecast_type=current&start=$day&end=$to"))
-                val t = o.getJSONArray("unix_seconds")
-                val d = o.optJSONArray("forecast_values") ?: o.optJSONArray("data") ?: break
-                for (i in 0 until minOf(t.length(), d.length())) if (!d.isNull(i)) m[t.getLong(i)] = d.getDouble(i)
+                // Day-Ahead deckt den ganzen Tag ab; "current" ist für die Zeit ab jetzt oft leer, "intraday" ist Ersatz
+                val nowS = System.currentTimeMillis() / 1000
+                for (ft in listOf("day-ahead", "current", "intraday")) {
+                    try {
+                        val o = JSONObject(ecGet("https://api.energy-charts.info/public_power_forecast?country=de&production_type=$type&forecast_type=$ft&start=$day&end=$to"))
+                        val t = o.getJSONArray("unix_seconds")
+                        val d = o.optJSONArray("forecast_values") ?: o.optJSONArray("data") ?: continue
+                        for (i in 0 until minOf(t.length(), d.length())) if (!d.isNull(i) && !m.containsKey(t.getLong(i))) m[t.getLong(i)] = d.getDouble(i)
+                    } catch (e: Exception) {
+                    }
+                    if (m.isNotEmpty() && m.lastKey() >= nowS + 2 * 3600L) break
+                }
                 if (m.isNotEmpty()) {
                     synchronized(fcCache) { fcCache[ck] = System.currentTimeMillis() to m }
                     break
@@ -1155,7 +1163,7 @@ object Extras {
         val loadFc = fc("load")
         run {
             fun last(m: java.util.TreeMap<Long, Double>?): String = if (m == null || m.isEmpty()) "–" else java.time.Instant.ofEpochSecond(m.lastKey()).atZone(berlin).toLocalTime().toString().take(5)
-            mixDiag = (if (pkgMissing.isNotEmpty()) "Worker meldet fehlend: $pkgMissing · " else "") + "Prognose " + (if (pkg == null) "Einzelabruf" else "Paket") + ": Land bis " + last(pkg?.get("wind_onshore")) + ", See bis " + last(pkg?.get("wind_offshore")) + ", Last bis " + last(loadFc)
+            mixDiag = (if (pkgMissing.isNotEmpty()) "Worker meldet fehlend: $pkgMissing · " else "") + "Prognose " + (if (pkg == null) "Einzelabruf (Worker: " + pkgErr + ")" else "Paket") + ": Land bis " + last(pkg?.get("wind_onshore")) + ", See bis " + last(pkg?.get("wind_offshore")) + ", Last bis " + last(loadFc)
         }
         // Wind nur, wenn beide Teile (Land und See) vorliegen; sonst fehlt ein großer Teil und die Reihe wäre falsch
         val wind = java.util.TreeMap<Long, Double>()
