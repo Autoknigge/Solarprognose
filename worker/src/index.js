@@ -427,6 +427,8 @@ async function ec(endpoint, url, env, ctx) {
     }
     // Strommix und Netzlast bei Ausfall aus ENTSO-E (frischer als ein alter Speicherstand)
     if (up.error && endpoint === "public_power") {
+      const st = await siteMix(url.searchParams.get("start"), url.searchParams.get("end"));
+      if (st) return { text: st };
       if (kv && Date.now() - kv.t < 3 * 3600 * 1000) return { text: kv.text };
       const alt = await entsoePower(env, url.searchParams.get("start"), url.searchParams.get("end"));
       if (alt) return { text: alt };
@@ -449,6 +451,8 @@ async function filled(env, plan, ecText) {
   const to = berlinMidnight(new Date(Date.parse(plan.end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
   const last = ecText ? powerLast(ecText) : 0;
   if (Math.min(Date.now() / 1000, to) - last < 2 * 3600) return ecText;
+  const site = await siteMix(plan.start, plan.end);
+  if (site && powerLast(site) > last) return site;
   const alt = await entsoePower(env, plan.start, plan.end, true);
   if (alt && powerLast(alt) > last) return alt;
   return ecText || null;
@@ -599,6 +603,107 @@ async function entsoePower(env, start, end, fill) {
   }
 }
 
+
+// ---------- Energy-Charts-Webseite als Quelle (statische Wochendateien) ----------
+// Die Webseite energy-charts.info lädt ihre Reihen aus Dateien wie /charts/power/data/de/week_2026_53.json (Istwerte + eigene "Prognose"-Reihen),
+// unabhängig von api.energy-charts.info. Ist die API gestört (z. B. 504), kommen die Daten von dort. Kein dokumentierter Weg: darum nur als Ersatz.
+function isoWeekOf(dateStr) {
+  const d = new Date(Date.parse(dateStr + "T00:00:00Z"));
+  const day = (d.getUTCDay() + 6) % 7; // Montag = 0
+  d.setUTCDate(d.getUTCDate() - day + 3); // Donnerstag der Woche
+  const year = d.getUTCFullYear();
+  const jan1 = Date.UTC(year, 0, 1);
+  return [year, 1 + Math.floor((d.getTime() - jan1) / 86400000 / 7)];
+}
+const SITE_MEMO = new Map();
+async function siteWeekFile(year, week) {
+  const key = year + "_" + week;
+  const hit = SITE_MEMO.get(key);
+  if (hit && Date.now() - hit.t < 120000) return hit.v;
+  let v = null;
+  for (const w of [String(week).padStart(2, "0"), String(week)]) {
+    try {
+      const r = await fetch(`https://www.energy-charts.info/charts/power/data/de/week_${year}_${w}.json`, { headers: { "user-agent": "solarprognose-worker" }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) continue;
+      const j = JSON.parse(await r.text());
+      if (Array.isArray(j) && j.length && j[0].xAxisValues) { v = j; break; }
+    } catch (e) {}
+  }
+  SITE_MEMO.set(key, { t: Date.now(), v });
+  return v;
+}
+// Liest Wochendateien für [startDate, endDate] und liefert { act: Map(id -> Map(sek -> Wert)), fc: Map(id -> Map), names: Map(id -> Name) }
+async function siteData(startDate, endDate) {
+  const weeks = new Map();
+  for (let d = Date.parse(startDate + "T00:00:00Z"); d <= Date.parse(endDate + "T00:00:00Z") + 86400000; d += 86400000) {
+    const [y, w] = isoWeekOf(new Date(d).toISOString().slice(0, 10));
+    weeks.set(y + "_" + w, [y, w]);
+  }
+  const act = new Map(), fc = new Map(), names = new Map();
+  let any = false;
+  for (const [y, w] of weeks.values()) {
+    const j = await siteWeekFile(y, w);
+    if (!j) continue;
+    any = true;
+    const xs = j[0].xAxisValues;
+    for (const s of j) {
+      const nm = (s.name && (s.name.en || s.name.de)) || "";
+      const isFc = !!s.linkedTo || /prognos|forecast|geplant|planned/i.test(nm);
+      const id = s.linkedTo || s.id || nm;
+      if (isFc && !s.linkedTo) continue;
+      const target = isFc ? fc : act;
+      if (!isFc) names.set(id, s.id === "load" ? "Load" : nm);
+      const m = target.get(id) || new Map();
+      target.set(id, m);
+      const d = s.data || [];
+      for (let i = 0; i < Math.min(d.length, xs.length); i++) {
+        let v = d[i];
+        if (Array.isArray(v)) v = v[1];
+        if (v !== null && v !== undefined) m.set(Math.round(xs[i] / 1000), v);
+      }
+    }
+  }
+  return any ? { act, fc, names } : null;
+}
+// Strommix im Format von public_power; fehlende Werte für Wind, Solar und Last aus den Prognosereihen der Seite
+async function siteMix(start, end) {
+  try {
+    const sd = await siteData(start, end);
+    if (!sd) return null;
+    const from = berlinMidnight(start);
+    const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+    const FILL = ["wind_onshore", "wind_offshore", "solar", "load"];
+    const series = new Map();
+    for (const [id, m] of sd.act) series.set(id, new Map(m));
+    let forecastFrom = 0;
+    const lastReal = (() => { const m = series.get("wind_onshore"); return m && m.size ? Math.max(...m.keys()) : 0; })();
+    for (const id of FILL) {
+      const f = sd.fc.get(id);
+      if (!f) continue;
+      const real = series.get(id) || new Map();
+      series.set(id, real);
+      if (!sd.names.has(id)) sd.names.set(id, id === "load" ? "Load" : id);
+      for (const [t, v] of f) if (!real.has(t)) real.set(t, v);
+    }
+    if (sd.fc.get("wind_onshore") && lastReal) forecastFrom = Math.max(from, lastReal + 900);
+    const need = FILL.filter((n) => series.has(n));
+    if (!series.has("load") || !series.has("wind_onshore")) return null;
+    const all = new Set();
+    for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
+    const grid = [...all].sort((a, b) => a - b);
+    while (grid.length && !need.every((n) => series.get(n).has(grid[grid.length - 1]))) grid.pop();
+    if (!grid.length) return null;
+    return JSON.stringify({
+      unix_seconds: grid,
+      production_types: [...series].map(([id, m]) => ({ name: sd.names.get(id) || id, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),
+      source: "Energy-Charts (Webseite)",
+      ...(forecastFrom && forecastFrom <= grid[grid.length - 1] ? { forecast_from: forecastFrom } : {}),
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
 // Jüngster Zeitpunkt, für den Netzlast und Wind gemeldet sind (das braucht die App); 0, wenn keiner
 function powerLast(text) {
   try {
@@ -639,8 +744,16 @@ async function fcnow(url, env, ctx) {
   const types = ["solar", "wind_onshore", "wind_offshore", "load"];
   const series = {};
   const missing = [];
+  let sd = null;
+  try { sd = await siteData(start, end); } catch (e) {}
   for (const t of types) {
     try {
+      const sf = sd && sd.fc.get(t);
+      if (sf && sf.size) {
+        let mx = 0;
+        for (const k of sf.keys()) if (k > mx) mx = k;
+        if (mx >= Date.now() / 1000 + 3 * 3600) { series[t] = sf; continue; }
+      }
       // Wie auf der Energy-Charts-Seite: die Day-Ahead-Prognose deckt den ganzen Tag ab; "current" ist für die Zeit ab jetzt oft leer und nur Ersatz.
       // (Wenige Abrufe, weil Energy-Charts nur etwa 2 Anfragen pro Minute erlaubt.)
       const m = new Map();
