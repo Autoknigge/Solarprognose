@@ -665,30 +665,48 @@ async function siteData(startDate, endDate) {
   }
   return any ? { act, fc, names } : null;
 }
-// Strommix im Format von public_power: nur gemeldete Istwerte (keine Prognose im Verlauf). Das Fortschreiben bis jetzt macht die App mit dem Prognosepaket (/fcnow).
-// Ende = jüngster Zeitpunkt, für den alle Erzeugungsreihen und die Last Werte haben.
+// Strommix im Format von public_power. Wie die Stromampel von Energy-Charts: gemeldete Istwerte, danach je Reihe die Prognose ("forecast"/"planned" der Seite),
+// die bei jeder Reihe dort anschließt, wo die Istwerte enden. Der Verlauf wird bei "jetzt" abgeschnitten (nie Prognose für später am Tag).
 async function siteMix(start, end) {
   try {
     const sd = await siteData(start, end);
     if (!sd) return null;
     const from = berlinMidnight(start);
     const to = berlinMidnight(new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString().slice(0, 10));
+    const nowSlot = Math.floor(Date.now() / 1000 / 900) * 900;
     const series = new Map();
-    for (const [id, m] of sd.act) series.set(id, m);
+    const lastReal = new Map();
+    for (const [id, m] of sd.act) {
+      series.set(id, new Map(m));
+      let mx = 0;
+      for (const k of m.keys()) if (k > mx) mx = k;
+      lastReal.set(id, mx);
+    }
+    for (const [id, f] of sd.fc) {
+      const real = series.get(id);
+      if (!real) continue;
+      for (const [t, v] of f) if (!real.has(t)) real.set(t, v);
+    }
     if (!series.has("load") || !series.has("wind_onshore")) return null;
     const all = new Set();
-    for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to) all.add(t);
+    for (const m of series.values()) for (const t of m.keys()) if (t >= from && t < to && t <= nowSlot) all.add(t);
     const grid = [...all].sort((a, b) => a - b);
-    // Reihen mit eigener Kennung (Erzeugung, Last) müssen am Ende alle gemeldet sein; ganz leere Reihen (z. B. Kernkraft) zählen nicht
     const CORE = ["load", "wind_onshore", "wind_offshore", "solar", "fossil_brown_coal_lignite", "fossil_hard_coal", "fossil_gas", "biomass", "hydro_run-of-river"];
     const pflicht = CORE.filter((id) => series.has(id) && series.get(id).size > 0);
-    const has = (id, t) => series.get(id).has(t);
-    while (grid.length && !pflicht.every((id) => has(id, grid[grid.length - 1]))) grid.pop();
+    while (grid.length && !pflicht.every((id) => series.get(id).has(grid[grid.length - 1]))) grid.pop();
     if (!grid.length) return null;
+    // Prognose beginnt je Reihe nach dem letzten Istwert: frühester Beginn unter den wichtigen Reihen
+    let fcFrom = 0;
+    for (const id of pflicht) {
+      if (!sd.fc.has(id)) continue;
+      const t0 = (lastReal.get(id) || 0) + 900;
+      if (!fcFrom || t0 < fcFrom) fcFrom = t0;
+    }
     return JSON.stringify({
       unix_seconds: grid,
       production_types: [...series].map(([id, m]) => ({ name: sd.names.get(id) || id, data: grid.map((t) => (m.has(t) ? m.get(t) : null)) })),
       source: "Energy-Charts (Webseite)",
+      ...(fcFrom && fcFrom <= grid[grid.length - 1] ? { forecast_from: Math.max(fcFrom, from) } : {}),
     });
   } catch (e) {
     return null;
