@@ -739,7 +739,13 @@ async function fcnow(url, env, ctx) {
   try { sd = await siteData(start, end); } catch (e) {}
   for (const t of types) {
     try {
-      const sf = sd && sd.fc.get(t);
+      // Seite: Istwerte, danach Prognose (die Prognosereihe der Seite beginnt erst später, die Istwerte schließen die Lücke)
+      const sf0 = sd && sd.fc.get(t);
+      let sf = null;
+      if (sf0 && sf0.size) {
+        sf = new Map((sd.act.get(t)) || []);
+        for (const [k, v] of sf0) if (!sf.has(k)) sf.set(k, v);
+      }
       if (sf && sf.size) {
         let mx = 0;
         for (const k of sf.keys()) if (k > mx) mx = k;
