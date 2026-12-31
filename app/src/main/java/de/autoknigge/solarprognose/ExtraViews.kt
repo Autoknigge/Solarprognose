@@ -924,10 +924,11 @@ private val MIX_GROUPS_UI = Extras.MIX_GROUPS
 
 /** Kennzeichnung, wenn Wind und Solar aus der Prognose stammen. */
 @Composable
-fun FcHinweis(ab: Long, farbe: Color) {
+fun FcHinweis(ab: Long, farbe: Color, verlauf: Boolean = false) {
     val z = Instant.ofEpochSecond(ab).atZone(java.time.ZoneId.of("Europe/Berlin"))
     Text(
-        String.format(Locale.GERMANY, "PROGNOSE: Wind und Solar ab %02d.%02d. %02d:%02d Uhr. Die Netzbetreiber melden dafür noch keine Messwerte.", z.dayOfMonth, z.monthValue, z.hour, z.minute),
+        if (verlauf) String.format(Locale.GERMANY, "Ab %02d.%02d. %02d:%02d Uhr enthält der Verlauf für Wind und Solar Prognosewerte, wo die Netzbetreiber noch keine Messwerte gemeldet haben.", z.dayOfMonth, z.monthValue, z.hour, z.minute)
+        else String.format(Locale.GERMANY, "PROGNOSE: Wind und Solar ab %02d.%02d. %02d:%02d Uhr. Die Netzbetreiber melden dafür noch keine Messwerte.", z.dayOfMonth, z.monthValue, z.hour, z.minute),
         fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = farbe, lineHeight = 15.sp
     )
 }
