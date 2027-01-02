@@ -468,20 +468,40 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
         brush = androidx.compose.ui.graphics.Brush.linearGradient(0f to Color(0xFFD24E01), 0.55f to Color(0xFFFFAD00), 1f to Color(0xFFFF9913))) {
         if (surInfo && sur != null) androidx.compose.material3.AlertDialog(
             onDismissRequest = { surInfo = false },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { surInfo = false }) { Text("Schließen") } },
-            title = { Text("Wie der Aufschlag entsteht") },
+            containerColor = Panel,
+            shape = RoundedCornerShape(22.dp),
+            confirmButton = {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(Gold).clickable { surInfo = false }.padding(horizontal = 22.dp, vertical = 9.dp)) {
+                    Text("Schließen", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            },
+            title = {
+                Column {
+                    Text("💡 Wie der Aufschlag entsteht", color = Gold, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Gold))
+                }
+            },
             text = {
                 Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Der Börsenpreis ist nur ein Teil dessen, was Haushalte zahlen. Dazu kommen feste Posten je kWh (netto, Durchschnitt für Haushalte, Stand ${sur.year}):", fontSize = 13.sp)
-                    Text("• Netzentgelte: " + Calc.fmt2(sur.netz) + " ct – Betrieb und Ausbau der Stromnetze. Je nach Netzbetreiber unterschiedlich, hier der Bundesdurchschnitt.", fontSize = 13.sp)
-                    Text("• Konzessionsabgabe: " + Calc.fmt2(sur.konz) + " ct – Entgelt an die Gemeinde für die Leitungswege.", fontSize = 13.sp)
-                    Text("• Umlagen: " + Calc.fmt2(sur.umlagen) + " ct – Offshore-Netzumlage, KWKG-Umlage und Aufschlag für besondere Netznutzung (§ 19 StromNEV), bundesweit einheitlich.", fontSize = 13.sp)
-                    Text("• Stromsteuer: " + Calc.fmt2(sur.steuer) + " ct" + (if (sur.steuer < 1.0) " – für 2027 befristet auf das EU-Mindestmaß gesenkt (zuvor 2,05 ct)." else "."), fontSize = 13.sp)
-                    Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct, mit " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer " + Calc.fmt2(sur.netCt * (1.0 + sur.vat / 100.0)) + " ct. Die Mehrwertsteuer wird auf Börsenpreis und Aufschläge zusammen berechnet.", fontSize = 13.sp)
+                    Text("Der Börsenpreis ist nur ein Teil dessen, was Haushalte zahlen. Dazu kommen feste Posten je kWh (netto, Durchschnitt für Haushalte, Stand ${sur.year}):", color = Ink, fontSize = 13.sp, lineHeight = 18.sp)
+                    SurRow("🔌", "Netzentgelte", "Betrieb und Ausbau der Stromnetze. Je nach Netzbetreiber verschieden, hier der Bundesdurchschnitt.", sur.netz)
+                    SurRow("🏘️", "Konzessionsabgabe", "Entgelt an die Gemeinde für die Leitungswege.", sur.konz)
+                    SurRow("⚖️", "Umlagen", "Offshore-Netzumlage, KWKG-Umlage und Aufschlag für besondere Netznutzung (§ 19 StromNEV), bundesweit einheitlich.", sur.umlagen)
+                    SurRow("🏛️", "Stromsteuer", if (sur.steuer < 1.0) "Für 2027 befristet auf das EU-Mindestmaß gesenkt (zuvor 2,05 ct)." else "Steuer auf den Stromverbrauch.", sur.steuer)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Forest).border(1.5.dp, Gold, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct", color = GoldSoft, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Mit " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer: " + Calc.fmt2(sur.netCt * (1.0 + sur.vat / 100.0)) + " ct", color = Ink, fontSize = 13.sp)
+                        Text("Die Mehrwertsteuer wird auf Börsenpreis und Aufschläge zusammen berechnet.", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
                     val c = spot.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
-                    if (c != null) Text("Beispiel jetzt: (" + Calc.fmt2(c.ct) + " + " + Calc.fmt2(sur.netCt) + ") × " + String.format(Locale.GERMANY, "%.2f", 1.0 + sur.vat / 100.0) + " = " + Calc.fmt2((c.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) + " ct/kWh.", fontSize = 13.sp)
-                    Text("Nicht enthalten sind Beschaffung, Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab.", fontSize = 13.sp)
-                    if (sur.source.isNotBlank()) Text("Quelle: " + sur.source + ".", fontSize = 11.sp)
+                    if (c != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Beispiel jetzt", color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("(" + Calc.fmt2(c.ct) + " + " + Calc.fmt2(sur.netCt) + ") × " + String.format(Locale.GERMANY, "%.2f", 1.0 + sur.vat / 100.0), color = Ink, fontSize = 13.sp)
+                        Text("= " + Calc.fmt2((c.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) + " ct/kWh", color = GoldSoft, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    }
+                    Text("Nicht enthalten sind Beschaffung, Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab.", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                    if (sur.source.isNotBlank()) Text("Quelle: " + sur.source + ".", color = Muted, fontSize = 11.sp)
                 }
             }
         )
@@ -1814,4 +1834,23 @@ fun SunInfoDialog(lat: Double, lon: Double, tz: String, onClose: () -> Unit) {
             }
         }
     )
+}
+
+@androidx.compose.runtime.Composable
+private fun SurRow(icon: String, title: String, note: String, ct: Double) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel2).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 22.sp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(note, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.clip(RoundedCornerShape(50)).background(Gold).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(Calc.fmt2(ct) + " ct", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+    }
 }
