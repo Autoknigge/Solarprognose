@@ -475,7 +475,7 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     Text("Der Börsenpreis ist nur ein Teil dessen, was Haushalte zahlen. Dazu kommen feste Posten je kWh (netto, Durchschnitt für Haushalte, Stand ${sur.year}):", fontSize = 13.sp)
                     Text("• Netzentgelte: " + Calc.fmt2(sur.netz) + " ct – Betrieb und Ausbau der Stromnetze. Je nach Netzbetreiber unterschiedlich, hier der Bundesdurchschnitt.", fontSize = 13.sp)
                     Text("• Konzessionsabgabe: " + Calc.fmt2(sur.konz) + " ct – Entgelt an die Gemeinde für die Leitungswege.", fontSize = 13.sp)
-                    Text("• Umlagen: " + Calc.fmt2(sur.umlagen) + " ct – Offshore-Netzumlage 0,94, KWKG-Umlage 0,45 und Aufschlag für besondere Netznutzung 1,56.", fontSize = 13.sp)
+                    Text("• Umlagen: " + Calc.fmt2(sur.umlagen) + " ct – Offshore-Netzumlage, KWKG-Umlage und Aufschlag für besondere Netznutzung (§ 19 StromNEV), bundesweit einheitlich.", fontSize = 13.sp)
                     Text("• Stromsteuer: " + Calc.fmt2(sur.steuer) + " ct.", fontSize = 13.sp)
                     Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct. Darauf kommen " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer, und zwar auf Börsenpreis und Aufschläge zusammen.", fontSize = 13.sp)
                     val c = spot.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
