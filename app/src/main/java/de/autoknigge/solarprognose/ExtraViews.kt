@@ -476,11 +476,12 @@ fun PriceCard(spot: List<PriceHour>, nowSec: Long) {
                     Text("• Netzentgelte: " + Calc.fmt2(sur.netz) + " ct – Betrieb und Ausbau der Stromnetze. Je nach Netzbetreiber unterschiedlich, hier der Bundesdurchschnitt.", fontSize = 13.sp)
                     Text("• Konzessionsabgabe: " + Calc.fmt2(sur.konz) + " ct – Entgelt an die Gemeinde für die Leitungswege.", fontSize = 13.sp)
                     Text("• Umlagen: " + Calc.fmt2(sur.umlagen) + " ct – Offshore-Netzumlage, KWKG-Umlage und Aufschlag für besondere Netznutzung (§ 19 StromNEV), bundesweit einheitlich.", fontSize = 13.sp)
-                    Text("• Stromsteuer: " + Calc.fmt2(sur.steuer) + " ct.", fontSize = 13.sp)
-                    Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct. Darauf kommen " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer, und zwar auf Börsenpreis und Aufschläge zusammen.", fontSize = 13.sp)
+                    Text("• Stromsteuer: " + Calc.fmt2(sur.steuer) + " ct" + (if (sur.steuer < 1.0) " – für 2027 befristet auf das EU-Mindestmaß gesenkt (zuvor 2,05 ct)." else "."), fontSize = 13.sp)
+                    Text("Summe netto: " + Calc.fmt2(sur.netCt) + " ct, mit " + Calc.fmt0(sur.vat) + " % Mehrwertsteuer " + Calc.fmt2(sur.netCt * (1.0 + sur.vat / 100.0)) + " ct. Die Mehrwertsteuer wird auf Börsenpreis und Aufschläge zusammen berechnet.", fontSize = 13.sp)
                     val c = spot.firstOrNull { nowSec >= it.start && nowSec < it.start + 3600 }
                     if (c != null) Text("Beispiel jetzt: (" + Calc.fmt2(c.ct) + " + " + Calc.fmt2(sur.netCt) + ") × " + String.format(Locale.GERMANY, "%.2f", 1.0 + sur.vat / 100.0) + " = " + Calc.fmt2((c.ct + sur.netCt) * (1.0 + sur.vat / 100.0)) + " ct/kWh.", fontSize = 13.sp)
-                    Text("Nicht enthalten sind Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab.", fontSize = 13.sp)
+                    Text("Nicht enthalten sind Beschaffung, Vertriebskosten und Marge deines Stromanbieters. Dein tatsächlicher Preis weicht deshalb ab.", fontSize = 13.sp)
+                    if (sur.source.isNotBlank()) Text("Quelle: " + sur.source + ".", fontSize = 11.sp)
                 }
             }
         )
